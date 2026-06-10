@@ -1,0 +1,80 @@
+{
+  "name": "discord-typed",
+  "version": "1.0.0",
+  "description": "Modern, type-safe Discord framework built directly on the official Discord API.",
+  "license": "GPL-3.0-or-later",
+  "author": "naruko_hstk",
+  "contributors": [
+    "naruko_hstk",
+    "Anthropic, PBC (https://www.anthropic.com)"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/discord-typed/discord-typed.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/discord-typed/discord-typed#readme",
+  "bugs": "https://github.com/discord-typed/discord-typed/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json",
+    "./rest": {
+      "types": "./dist/rest.d.mts",
+      "import": "./dist/rest.mjs"
+    },
+    "./gateway": {
+      "types": "./dist/gateway.d.mts",
+      "import": "./dist/gateway.mjs"
+    },
+    "./types": {
+      "types": "./dist/types.d.mts",
+      "import": "./dist/types.mjs"
+    },
+    "./runtime": {
+      "types": "./dist/runtime/index.d.mts",
+      "import": "./dist/runtime/index.mjs"
+    },
+    "./logger": {
+      "types": "./dist/logger/index.d.mts",
+      "import": "./dist/logger/index.mjs"
+    },
+    "./components": {
+      "types": "./dist/components.d.mts",
+      "import": "./dist/components.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "unbuild",
+    "stub": "unbuild --stub",
+    "dev": "unbuild --stub"
+  },
+  "dependencies": {
+    "c12": "^2.0.1",
+    "consola": "^3.3.3",
+    "croner": "^9.0.0",
+    "crossws": "^0.4.1",
+    "defu": "^6.1.4",
+    "discord-api-types": "^0.37.115",
+    "hookable": "^5.5.3",
+    "ofetch": "^1.4.1",
+    "pathe": "^2.0.1",
+    "std-env": "^3.8.0",
+    "tinyglobby": "^0.2.16",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.13"
+  }
+}
