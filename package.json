@@ -1,0 +1,69 @@
+{
+  "name": "discord-typed-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "description": "A modern Discord framework built on the official Discord API — powered by unjs.",
+  "license": "GPL-3.0-or-later",
+  "author": "naruko_hstk",
+  "contributors": [
+    "naruko_hstk",
+    "Anthropic, PBC (https://www.anthropic.com)"
+  ],
+  "workspaces": [
+    "packages/*",
+    "playground"
+  ],
+  "scripts": {
+    "build": "bun run --filter='./packages/*' build",
+    "stub": "bun run --filter='./packages/*' stub",
+    "dev": "bun run --filter='./packages/*' dev",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests",
+    "prepare": "bun run stub && husky",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "bun run build && changeset publish",
+    "legal:translate": "dotenvx run -- bun scripts/translate-legal.ts",
+    "legal:translate:force": "dotenvx run -- bun scripts/translate-legal.ts --force"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^0.102.0",
+    "@changesets/changelog-github": "^0.7.0",
+    "@changesets/cli": "^2.31.0",
+    "@commitlint/cli": "^19.6.1",
+    "@commitlint/config-conventional": "^19.6.0",
+    "@commitlint/types": "^19.5.0",
+    "@dotenvx/dotenvx": "^1.71.2",
+    "@eslint/js": "^9.18.0",
+    "@types/bun": "^1.1.14",
+    "@types/node": "^22.10.5",
+    "eslint": "^9.18.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "eslint-plugin-unicorn": "^56.0.1",
+    "globals": "^15.14.0",
+    "husky": "^9.1.7",
+    "jiti": "^2.4.2",
+    "lint-staged": "^15.3.0",
+    "prettier": "^3.4.2",
+    "typescript-eslint": "^8.20.0",
+    "unbuild": "^3.3.1",
+    "vitest": "^2.1.8"
+  },
+  "peerDependencies": {
+    "typescript": "^6.0.3"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,mts,cts}": "eslint --fix",
+    "*.{json,md,yml,yaml}": "prettier --write"
+  },
+  "engines": {
+    "node": ">=20.11.0",
+    "bun": ">=1.1.0"
+  }
+}

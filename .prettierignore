@@ -1,0 +1,8 @@
+node_modules
+dist
+.output
+.cache
+coverage
+bun.lock
+bun.lockb
+*.min.*
