@@ -1,0 +1,63 @@
+name: Release
+
+# Publishes all changesets-versioned packages on `master`.
+#
+# Authentication is via npm Trusted Publisher (OIDC) — there is NO NPM_TOKEN
+# secret. Each package on the registry has GitHub Actions configured as its
+# trusted publisher (workflow file: release.yml, repo: discord-typed/discord-typed).
+#
+# `--provenance` (via NPM_CONFIG_PROVENANCE=true) emits a Sigstore attestation
+# so the "Built and signed on GitHub Actions" badge appears on npm.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write # for GitHub Release + tag push
+  id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
+
+jobs:
+  release:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Node (for npm publish + OIDC)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+
+      # Trusted Publisher OIDC requires npm >= 11.5.1.
+      # Node 22 LTS ships with npm 10.x; upgrade explicitly.
+      - run: npm install -g npm@latest
+
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
+
+      - name: Publish via changesets
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          publish: bun run release
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"

@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      types:
+        patterns: ["@types/*"]
+      eslint:
+        patterns: ["eslint*", "@eslint/*", "typescript-eslint"]
+      unjs:
+        patterns:
+          [
+            "c12",
+            "citty",
+            "consola",
+            "defu",
+            "hookable",
+            "ofetch",
+            "pathe",
+            "unbuild",
+            "jiti",
+            "giget",
+            "nypm",
+            "std-env",
+          ]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly

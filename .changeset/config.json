@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
+  "changelog": [
+    "@changesets/changelog-github",
+    { "repo": "discord-typed/discord-typed" }
+  ],
+  "commit": false,
+  "fixed": [["discord-typed", "@discord-typed/cli", "@discord-typed/kit"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "develop",
+  "updateInternalDependencies": "patch",
+  "ignore": ["@discord-typed/playground"],
+  "privatePackages": { "version": false, "tag": false }
+}

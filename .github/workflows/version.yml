@@ -1,0 +1,46 @@
+name: Version Packages
+
+# When changesets land on `develop`, open (or update) a "Version Packages" PR
+# that bumps versions and updates CHANGELOG.md. Merging that PR back to
+# `develop` is the signal to cut a release branch and promote to `master`.
+#
+# Publish itself happens on `master` (see release.yml), per git-flow.
+
+on:
+  push:
+    branches:
+      - develop
+
+concurrency:
+  group: version-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  version:
+    name: Open Version PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - name: Create or update Version PR
+        uses: changesets/action@v1
+        with:
+          version: bun run version-packages
+          # No `publish:` here — publishing is a separate workflow on master.
+          title: "chore(release): version packages"
+          commit: "chore(release): version packages"
+          branch: changeset-release/develop
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
