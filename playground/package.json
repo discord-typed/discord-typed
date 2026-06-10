@@ -1,0 +1,16 @@
+{
+  "name": "playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "dotenvx run -- bun src/main.ts",
+    "start:framework": "dotenvx run -- bun src/main-framework.ts",
+    "dev": "dotenvx run -- bun --watch src/main.ts"
+  },
+  "dependencies": {
+    "@discord-typed/cli": "workspace:*",
+    "@discord-typed/kit": "workspace:*",
+    "@dotenvx/dotenvx": "^1.69.2",
+    "discord-typed": "workspace:*"
+  }
+}
