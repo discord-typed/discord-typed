@@ -1,0 +1,54 @@
+{
+  "name": "@discord-typed/cli",
+  "version": "1.0.0",
+  "description": "CLI for the discord-typed framework.",
+  "license": "GPL-3.0-or-later",
+  "author": "naruko_hstk",
+  "contributors": [
+    "naruko_hstk",
+    "Anthropic, PBC (https://www.anthropic.com)"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/discord-typed/discord-typed.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/discord-typed/discord-typed#readme",
+  "bugs": "https://github.com/discord-typed/discord-typed/issues",
+  "type": "module",
+  "bin": {
+    "discord-typed": "./bin/discord-typed.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "unbuild",
+    "stub": "unbuild --stub",
+    "dev": "unbuild --stub"
+  },
+  "dependencies": {
+    "@discord-typed/kit": "workspace:*",
+    "@dotenvx/dotenvx": "^1.34.0",
+    "c12": "^2.0.1",
+    "citty": "^0.1.6",
+    "consola": "^3.3.3",
+    "discord-typed": "workspace:*",
+    "giget": "^1.2.5",
+    "jiti": "^2.4.2",
+    "nypm": "^0.4.1",
+    "pathe": "^2.0.1",
+    "std-env": "^3.8.0",
+    "tinyglobby": "^0.2.10"
+  }
+}
