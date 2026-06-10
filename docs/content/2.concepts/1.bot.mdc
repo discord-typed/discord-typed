@@ -1,0 +1,113 @@
+---
+title: Bot
+description: defineBot() — your bot's identity, intents, presence, and lifecycle hooks.
+navigation:
+  icon: i-lucide-bot
+---
+
+## `defineBot()`
+
+```ts [src/bot.ts]
+import { defineBot } from "@discord-typed/kit"
+import { GatewayIntentBits } from "discord-typed"
+
+export default defineBot({
+  name: "my-bot",
+  token: process.env.DISCORD_TOKEN!,
+  intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages,
+  presence: { status: "online", activity: { type: "watching", name: "logs" } },
+  setup: async ({ client }) => { /* runs before login */ },
+  ready: async ({ client }) => { /* runs after gateway READY */ },
+})
+```
+
+## Fields
+
+::field-group
+  ::field{name="token" type="string" required}
+  Bot token. Get one from the [Discord Developer Portal](https://discord.com/developers/applications) → Bot → Reset Token. Pull from `process.env.DISCORD_TOKEN`, never hard-code.
+  ::
+
+  ::field{name="intents" type="number" required}
+  Gateway intents bitmask. OR `GatewayIntentBits.*` flags together. Privileged intents (`MessageContent`, `GuildMembers`, `Presences`) need a toggle in the Developer Portal first.
+  ::
+
+  ::field{name="name" type="string"}
+  Cosmetic label for log output (`[startApp] ℹ Starting bot: my-bot`). No effect on Discord.
+  ::
+
+  ::field{name="presence" type="PresenceInput"}
+  Initial presence sent inside IDENTIFY. See [Presence](/concepts/presence).
+  ::
+
+  ::field{name="setup" type="(context) => Awaitable<void>"}
+  Runs after the `Client` is constructed but before `login()`. Use it to wire custom hooks or register listeners that need to be live before the first event.
+  ::
+
+  ::field{name="ready" type="(context) => Awaitable<void>"}
+  Runs once when the gateway emits `READY`. Use it to set initial presence dynamically, kick off background work, or seed in-memory caches.
+  ::
+
+  ::field{name="rest" type="{ timeout?, retries? }"}
+  Tuning for the underlying `ofetch` REST client.
+  ::
+
+  ::field{name="gateway" type="{ largeThreshold?, shards?, presence? }"}
+  Advanced gateway options. `presence` here takes the raw wire shape; prefer the top-level `presence` field.
+  ::
+::
+
+## Lifecycle
+
+```mermaid
+sequenceDiagram
+  participant CLI as discord-typed dev
+  participant App as startApp
+  participant Bot as bot.ts
+  participant DG as Discord Gateway
+
+  CLI->>App: spawn
+  App->>App: load discord.config.ts
+  App->>App: configureLogger()
+  App->>Bot: import default
+  App->>Bot: setup(context)
+  Bot-->>App: ok
+  App->>App: load commands/components/modals/events/middlewares/crons
+  App->>App: attachDispatcher()
+  App->>App: optional syncSlashCommands()
+  App->>DG: WebSocket connect
+  DG-->>App: Hello
+  App->>DG: IDENTIFY (with presence)
+  DG-->>App: READY
+  App->>Bot: ready(context)
+  App->>App: scheduler.start() (crons)
+```
+
+## Common patterns
+
+### Update presence after login
+
+```ts
+ready: ({ client }) => {
+  setInterval(() => {
+    client.updatePresence({
+      status: "online",
+      activity: { type: "watching", state: `${memberCount} servers` },
+    })
+  }, 60_000)
+}
+```
+
+::callout{color="info"}
+For periodic presence rotation, use a [cron](/concepts/cron) instead — it survives reload and integrates with the framework's lifecycle.
+::
+
+### Inject DB / external service
+
+```ts
+setup: async ({ client }) => {
+  const db = await openDatabase()
+  // Stash on hooks so commands can read it via getLogContext().extra,
+  // or via a module-level singleton.
+}
+```

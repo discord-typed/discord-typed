@@ -1,0 +1,150 @@
+---
+title: Cron
+description: Scheduled background tasks using cron expressions.
+navigation:
+  icon: i-lucide-clock
+---
+
+Powered by [croner](https://github.com/Hexagon/croner) — supports 5 or 6 field expressions, timezones, and zero external dependencies.
+
+## Define
+
+```ts [src/crons/daily-cleanup.ts]
+import { defineCron, useLogger } from "@discord-typed/kit"
+
+const log = useLogger("daily-cleanup")
+
+export default defineCron({
+  name: "daily-cleanup",
+  schedule: "0 3 * * *",       // 03:00 every day
+  timezone: "Asia/Taipei",     // optional
+  execute: async ({ client }) => {
+    log.info("running cleanup")
+    // await pruneOldMessages(client)
+  },
+})
+```
+
+## Schedule syntax
+
+5-field (classic cron):
+
+```
+┌───────────── minute (0-59)
+│ ┌─────────── hour (0-23)
+│ │ ┌───────── day of month (1-31)
+│ │ │ ┌─────── month (1-12 or JAN-DEC)
+│ │ │ │ ┌───── day of week (0-7 or SUN-SAT; 0 and 7 = Sunday)
+* * * * *
+```
+
+6-field (with seconds):
+
+```
+* * * * * *
+↑ second (0-59)
+```
+
+::field-group
+  ::field{name="*/5 * * * *"}
+  Every 5 minutes
+  ::
+
+  ::field{name="0 */2 * * *"}
+  Every 2 hours, on the hour
+  ::
+
+  ::field{name="0 9-17 * * 1-5"}
+  Hourly 09:00–17:00, weekdays only
+  ::
+
+  ::field{name="0 0 1 * *"}
+  Midnight on the 1st of every month
+  ::
+
+  ::field{name="0 */30 * * * *"}
+  Every 30 seconds (6-field with seconds)
+  ::
+::
+
+## Lifecycle
+
+::field-group
+  ::field{name="Start" type="after gateway READY"}
+  Crons aren't started until the client is fully connected — first tick always has a live gateway.
+  ::
+
+  ::field{name="Isolation" type="per-job try/catch"}
+  A throwing cron logs at `error` and continues. One broken cron doesn't kill the others.
+  ::
+
+  ::field{name="Stop" type="on shutdown"}
+  `scheduler.stop()` runs in the framework's SIGINT/SIGTERM handler. Hot-reload also tears down old jobs before new ones start.
+  ::
+
+  ::field{name="Logger tag" type="cron.<name>"}
+  Each cron has a dedicated logger:
+
+  ```text
+  [cron.daily-cleanup] ℹ running cleanup
+  ```
+  ::
+::
+
+## Patterns
+
+### Rotate presence
+
+```ts
+const messages = ["watching logs", "listening to bug reports", "compiling Wave 11"] as const
+let index = 0
+
+defineCron({
+  name: "rotate-presence",
+  schedule: "0 */1 * * * *",      // every minute
+  execute: async ({ client }) => {
+    const text = messages[index++ % messages.length]
+    await (client as Client).updatePresence({
+      status: "online",
+      activity: { type: "custom", state: text },
+    })
+  },
+})
+```
+
+### Daily summary post
+
+```ts
+defineCron({
+  name: "daily-summary",
+  schedule: "0 9 * * 1-5",         // 09:00 weekdays
+  timezone: "Asia/Taipei",
+  execute: async ({ client }) => {
+    const summary = await buildSummary()
+    await (client as Client).channels.send(REPORTS_CHANNEL, {
+      embeds: [summary],
+    })
+  },
+})
+```
+
+### One-shot delayed task
+
+For "run once after N hours", cron isn't the right tool — use `setTimeout`. But you can fake it with a self-disabling cron:
+
+```ts
+const job = defineCron({
+  name: "first-run-task",
+  schedule: "*/1 * * * *",        // every minute, then stop
+  execute: async ({ client }) => {
+    await runOnce()
+    // No clean API to stop yourself from inside yet — track via boolean.
+  },
+})
+```
+
+## Limits
+
+- `name` must be unique across all loaded crons (loader throws on duplicates).
+- Schedule validation happens at load time — bad expressions log the specific cron and skip it, others still load.
+- The whole scheduler is process-local. Restart loses any "next run" memory; this is fine for cron (next tick is computed from schedule + clock, not last-run state).

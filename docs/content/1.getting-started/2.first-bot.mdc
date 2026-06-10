@@ -1,0 +1,152 @@
+---
+title: Your first bot
+description: A 3-minute walkthrough of the framework's main moving parts.
+navigation:
+  icon: i-lucide-rocket
+---
+
+By the end of this page you'll have a bot that:
+
+- responds to `/ping`
+- shows a confirmation button that you can click
+- has a `/help` command (auto-generated, free)
+
+## 1. The entry point
+
+::u-page-card
+discord-typed projects have **two required files** and the rest is convention.
+::
+
+::file-tree
+
+- src
+  - bot.ts
+  - commands
+    - ping.ts
+- discord.config.ts
+- .env
+::
+
+::callout{color="info" icon="i-lucide-info"}
+You don't write a `main.ts` yourself — the framework provides one and `discord-typed dev` / `discord-typed build` wire it for you. Override it only when you need to control startup order (e.g. run a DB migration first).
+::
+
+## 2. `bot.ts`
+
+This is your bot's identity. **One file, one bot.**
+
+```ts [src/bot.ts]
+import { defineBot } from "@discord-typed/kit"
+import { GatewayIntentBits } from "discord-typed"
+
+export default defineBot({
+  name: "my-bot",
+  token: process.env.DISCORD_TOKEN!,
+  intents:
+    GatewayIntentBits.Guilds |
+    GatewayIntentBits.GuildMessages |
+    GatewayIntentBits.MessageContent,
+  presence: {
+    status: "online",
+    activity: { type: "watching", name: "Wave 6" },
+  },
+  ready: ({ client }) => {
+    console.log(`Logged in as bot`)
+  },
+})
+```
+
+::callout{color="warning" icon="i-lucide-key"}
+`MessageContent` is a **privileged intent**. Enable it in the [Discord Developer Portal](https://discord.com/developers/applications) before adding it here, or your IDENTIFY will be rejected.
+::
+
+## 3. First slash command
+
+```ts [src/commands/ping.ts]
+import { defineCommand } from "@discord-typed/kit"
+
+export default defineCommand({
+  type: "slash",
+  name: "ping",
+  description: "Replies with pong.",
+  execute: async (context) => {
+    await context.reply({
+      content: `🏓 Pong! Latency: ${Date.now() - context.interaction.created_timestamp ?? 0}ms`,
+    })
+  },
+})
+```
+
+**Filename → command name.** Drop the file, restart `discord-typed dev`, the slash command is live in your dev guild.
+
+## 4. Try it
+
+In Discord:
+
+::u-icon{name="i-lucide-corner-down-right" class="text-primary"}
+Type `/ping` — bot replies instantly.
+
+  ::u-icon{name="i-lucide-corner-down-right" class="text-primary"}
+  Type `/help` — built-in help appears with `/ping` listed.
+
+  ## 5. What just happened?
+
+    ::field-group
+      ::field{name="Loader" type="src/commands/"}
+      The framework scanned `src/commands/` and registered each `*.ts` as a slash command.
+      ::
+
+      ::field{name="Deploy cache" type=".discord-typed/.deploy-cache.json"}
+      Slash commands were synced to your dev guild. The hash cache means subsequent `discord-typed dev` restarts won't redeploy unless your commands actually changed — Discord rate-limits stay safe.
+      ::
+
+      ::field{name="Dispatcher" type="gateway:packet hook"}
+      INTERACTION_CREATE arrived → dispatcher looked up `ping` → built a typed `SlashCommandContext` → called your `execute`.
+      ::
+
+      ::field{name="Logger" type="useLogger"}
+      Every command invocation is auto-logged as `[ping] [<userId>] ℹ invoked` thanks to AsyncLocalStorage context propagation.
+      ::
+    ::
+
+  ## Next steps
+
+    ::u-button-group{orientation="vertical"}
+      ::u-button
+
+      ---
+
+      to: /getting-started/directory-structure
+      trailing-icon: i-lucide-arrow-right
+      color: neutral
+      variant: outline
+
+      ---
+
+      Tour the directory structure
+      ::
+
+    ## ::u-button
+
+    to: /concepts/commands
+    trailing-icon: i-lucide-arrow-right
+    color: neutral
+    variant: outline
+
+    ---
+
+      Commands deep dive
+    ::
+
+    ## ::u-button
+
+    to: /concepts/components
+    trailing-icon: i-lucide-arrow-right
+    color: neutral
+    variant: outline
+
+  ---
+
+  Buttons & modals
+  ::
+::

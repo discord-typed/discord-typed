@@ -1,0 +1,65 @@
+---
+title: discord-typed init
+description: Scaffold a new discord-typed project from a template.
+navigation:
+  icon: i-lucide-folder-plus
+---
+
+```bash
+discord-typed init [dir] [--template=<name>] [--force]
+```
+
+## Templates
+
+::field-group
+  ::field{name="default" type="github:discord-typed/templates/default"}
+  Minimal bot — bot.ts, one ping command, /help, no DB. Good first project.
+  ::
+
+  ::field{name="pglite" type="github:discord-typed/templates/pglite"}
+  Bot + embedded PostgreSQL via PGlite + drizzle. For projects that need durable per-guild state without an external DB.
+  ::
+::
+
+```bash
+discord-typed init my-bot                            # default template
+discord-typed init my-bot --template=pglite          # with PGlite
+discord-typed init my-bot --template=github:org/repo # custom giget URL
+```
+
+## Flags
+
+::field-group
+  ::field{name="dir" type="positional"}
+  Target directory name. Default: `my-bot`.
+  ::
+
+  ::field{name="--template <name | url>"}
+  Short name (`default` / `pglite`) or a [giget](https://github.com/unjs/giget) URL.
+  ::
+
+  ::field{name="--force" type="boolean"}
+  Overwrite existing files in the target directory.
+  ::
+
+  ::field{name="--install" type="boolean (default true)"}
+  Prompt to run `bun install` after scaffolding. Currently informational — actual install is manual.
+  ::
+::
+
+## After scaffolding
+
+```bash
+cd my-bot
+bun install
+cp .env.example .env       # fill in DISCORD_TOKEN, DISCORD_APPLICATION_ID, DISCORD_DEV_GUILD_ID
+bun discord-typed dev
+```
+
+## Template source
+
+Templates are mirrored from this monorepo's `templates/` directory via CI to a standalone repo (`github:discord-typed/templates`). `giget` pulls the requested sub-path:
+
+```text
+github:discord-typed/templates/default → ./
+```

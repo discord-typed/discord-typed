@@ -1,0 +1,109 @@
+---
+title: discord-typed build
+description: Compile your bot to a standalone binary via Bun.
+navigation:
+  icon: i-lucide-box
+---
+
+```bash
+discord-typed build
+```
+
+Wraps `bun build --compile` and produces a single executable. No Node/Bun runtime needed on the target host.
+
+## Flags
+
+::field-group
+  ::field{name="--target <triple>"}
+  Cross-compile target, e.g. `bun-linux-x64`, `bun-darwin-arm64`, `bun-windows-x64`. Omit for current platform.
+  ::
+
+  ::field{name="--output <path>"}
+  Output path. Default: `<outDir>/bot`.
+  ::
+
+  ::field{name="--minify" type="boolean (default true)"}
+  Pass `--minify` to bun build.
+  ::
+
+  ::field{name="--sourcemap" type="boolean"}
+  Emit `.map` alongside the binary.
+  ::
+::
+
+## Bootstrap
+
+`discord-typed build` writes a `.discord-typed/prod-entry.mjs` that calls `startApp({ deploy: "off" })`. Production builds **never auto-deploy** — slash commands are an explicit `discord-typed deploy` step in your release pipeline so a hot binary swap doesn't accidentally clobber registrations.
+
+## WASM caveat (PGlite et al)
+
+`bun build --compile` embeds the JS bundle into a Bun executable but doesn't bundle dynamically-loaded `.wasm` files by default. Two paths:
+
+::tabs
+  ::div{label="base64 embedded build"}
+  PGlite ships a base64-embedded variant via `@electric-sql/pglite/bundler`. Use that in production:
+
+  ```ts
+  import { PGlite } from "@electric-sql/pglite/bundler"
+  ```
+
+  The wasm becomes part of the JS bundle. `discord-typed build` will inline it into the binary. Slightly larger binary, but truly portable.
+  ::
+
+  ::div{label="sidecar file"}
+  Build the binary, then ship the `.wasm` alongside it:
+
+  ```bash
+  discord-typed build
+  cp node_modules/@electric-sql/pglite/dist/postgres.wasm dist/
+  ```
+
+  Your code reads it at runtime via `fs.readFileSync` or `import wasmUrl from "..." with { type: "file" }`.
+  ::
+::
+
+::callout{color="info"}
+Wave 11 will add automatic WASM detection + bundling/sidecar choice via CLI prompt.
+::
+
+## Output
+
+```ansi
+[build] ◐ bun build --compile --outfile .discord-typed/bot ...
+[build] ℹ Note: WASM modules (e.g. PGlite) need either the base64-embedded bundle or `with { type: 'file' }` import attributes — see docs.
+[build] ✔ Built → .discord-typed/bot
+```
+
+The binary is ~50-80 MB (mostly Bun runtime). It runs without any external Node/Bun installation:
+
+```bash
+./dist/bot
+```
+
+## Cross-compile
+
+```bash
+# from macOS, target Linux:
+discord-typed build --target bun-linux-x64 --output dist/bot-linux
+
+# Windows:
+discord-typed build --target bun-windows-x64 --output dist/bot-windows.exe
+```
+
+Available targets: see `bun build --help` or [Bun's compile docs](https://bun.sh/docs/bundler/executables).
+
+## Production deploy flow
+
+```bash
+# 1. Compile
+discord-typed build --target bun-linux-x64 --output dist/bot
+
+# 2. Push slash commands (separate step!)
+discord-typed deploy
+
+# 3. Ship the binary
+scp dist/bot prod-host:/srv/mybot/
+
+# 4. On the host: just run it
+./bot
+```

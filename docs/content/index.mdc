@@ -1,0 +1,129 @@
+---
+title: discord-typed
+description: A modern, type-safe Discord framework built on the official Discord API — powered by the unjs ecosystem.
+navigation: false
+seo:
+  title: discord-typed — the unjs-powered Discord framework
+  description: Build Discord bots like you build Nuxt apps. Type-safe slash commands, file-based routing, hot reload, components, modals, cron, middleware — all without depending on discord.js.
+---
+
+::u-page-hero
+---
+orientation: horizontal
+---
+  :::prose-pre{filename="bot.ts" language="ts"}
+  ```ts
+  import { defineBot, GatewayIntentBits } from "@discord-typed/kit"
+
+  export default defineBot({
+    name: "my-bot",
+    token: process.env.DISCORD_TOKEN!,
+    intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages,
+    presence: {
+      status: "online",
+      activity: { type: "watching", name: "the framework" },
+    },
+  })
+  ```
+  :::
+
+#title
+The Discord framework you'd want to write yourself.
+
+#description
+File-based commands, type-safe components, hot reload, and zero `discord.js`. Built directly on Discord's official API with the unjs ecosystem.
+
+#links
+  :::u-button
+  ---
+  size: lg
+  to: /getting-started/installation
+  trailing-icon: i-lucide-arrow-right
+  ---
+  Get started
+  :::
+
+  :::u-button
+  ---
+  color: neutral
+  size: lg
+  to: https://github.com/discord-typed/discord-typed
+  target: _blank
+  variant: subtle
+  icon: i-simple-icons-github
+  ---
+  Star on GitHub
+  :::
+::
+
+::u-page-section
+#title
+Why discord-typed?
+
+#features
+  :::u-page-feature
+  ---
+  icon: i-lucide-folder-tree
+  ---
+  #title
+  File-based routing
+
+  #description
+  Drop `commands/ping.ts` and it's deployed. Subcommands via `commands/<parent>/<sub>.ts`. Components and modals scanned the same way.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-shield-check
+  ---
+  #title
+  Type-safe to the wire
+
+  #description
+  Sub options auto-narrow `context.options.target` to `string`. Button builders reject undeclared `type` at compile time. `as const` does the rest.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-zap
+  ---
+  #title
+  Hot reload, smart deploy
+
+  #description
+  `discord-typed dev` watches your source and hot-restarts. Slash command payload hash cache prevents re-deploying unchanged commands — no more 429s.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-package
+  ---
+  #title
+  No `discord.js`
+
+  #description
+  Built directly on the official Discord API using the unjs stack (`c12`, `citty`, `ofetch`, `hookable`, `consola`, `unbuild`). Zero unofficial wrappers.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-terminal
+  ---
+  #title
+  Real CLI
+
+  #description
+  `discord-typed dev`, `discord-typed build` (Bun --compile single binary), `discord-typed deploy` (`--guild` / `--global` / `--dry-run`), `discord-typed add`, `discord-typed init`. Nuxt-grade DX.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-eye-off
+  ---
+  #title
+  Token-redacting logger
+
+  #description
+  `useLogger("ping")` auto-tags with the Discord user id via AsyncLocalStorage and scrubs token-like keys before output.
+  :::
+::

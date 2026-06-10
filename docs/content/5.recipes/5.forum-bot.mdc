@@ -1,0 +1,142 @@
+---
+title: Forum post bot
+description: Programmatically create forum threads with tags + initial messages.
+navigation:
+  icon: i-lucide-message-square-text
+---
+
+Forum channels (type 15) are first-class in the framework. A "post" is just a thread with a required initial message.
+
+## Create a forum post on slash command
+
+```ts [src/commands/post.ts]
+import { defineCommand, Embed, THREAD_AUTO_ARCHIVE } from "@discord-typed/kit"
+import type { Client } from "discord-typed"
+
+const FORUM_ID = "1234567890"
+
+export default defineCommand({
+  type: "slash",
+  name: "post",
+  description: "Create a forum post.",
+  options: [
+    { type: 3 /* STRING */, name: "title", description: "Post title", required: true },
+    { type: 3, name: "body", description: "First message body", required: true },
+  ],
+  execute: async (context) => {
+    const title = (context.interaction.data.options?.find((o) => o.name === "title") as { value: string }).value
+    const body = (context.interaction.data.options?.find((o) => o.name === "body") as { value: string }).value
+
+    const thread = await (context.client as Client).threads.createForumPost(
+      FORUM_ID,
+      {
+        name: title,
+        autoArchiveDuration: THREAD_AUTO_ARCHIVE.THREE_DAYS,
+        message: {
+          content: body,
+          embeds: [
+            new Embed()
+              .setAuthor({ name: context.interaction.member?.user.username ?? "anon" })
+              .setColor("blurple")
+              .setTimestamp(),
+          ],
+        },
+      },
+    )
+
+    await context.reply({
+      content: `📝 Posted: <#${thread.id}>`,
+      ephemeral: true,
+    })
+  },
+})
+```
+
+## With tags
+
+Forum channels have `available_tags` — get the tag ids from the channel object first, then pass them:
+
+```ts
+const forum = await client.channels.fetch(FORUM_ID)
+// → { available_tags: [{ id, name, emoji_id, ... }, ...] }
+
+await client.threads.createForumPost(FORUM_ID, {
+  name: title,
+  appliedTags: ["1234567890123456"],   // tag id, not name
+  message: { content: body },
+})
+```
+
+## With file attachment
+
+```ts
+await client.threads.createForumPost(FORUM_ID, {
+  name: "Screenshot review",
+  message: {
+    content: "Check this out",
+    files: [
+      {
+        name: "shot.png",
+        data: imageBuffer,
+        description: "Screenshot of the issue",
+      },
+    ],
+  },
+})
+```
+
+The framework auto-switches to multipart/form-data. You don't write FormData manually.
+
+## Moderation patterns
+
+```ts
+// Lock when issue resolved:
+await client.threads.lock(threadId)
+
+// Archive completed posts:
+await client.threads.archive(threadId)
+
+// Cleanup: remove a spammer from the thread
+await client.threads.removeMember(threadId, spammerId)
+```
+
+## Linked workflow: button → modal → forum post
+
+```ts
+// 1. Slash command shows a button:
+defineCommand({
+  type: "slash", name: "submit", description: "Submit an idea",
+  execute: async (context) => {
+    await context.reply({
+      content: "Click to compose your post:",
+      components: [row(compose.button({ type: "open", label: "Compose" }))],
+      ephemeral: true,
+    })
+  },
+})
+
+// 2. Button opens modal:
+const compose = defineComponent({
+  group: "compose",
+  types: ["open"] as const,
+  execute: async (context) => {
+    await context.showModal(submitModal.build({ title: "New post" }))
+  },
+})
+
+// 3. Modal submission creates the forum post:
+const submitModal = defineModal({
+  group: "submit",
+  fields: [
+    { name: "title", label: "Title", style: "short", required: true },
+    { name: "body",  label: "Details", style: "paragraph", required: true },
+  ] as const,
+  execute: async (context) => {
+    await (context.client as Client).threads.createForumPost(FORUM_ID, {
+      name: context.fields.title,
+      message: { content: context.fields.body },
+    })
+    await context.reply({ content: "✅ Posted!", ephemeral: true })
+  },
+})
+```

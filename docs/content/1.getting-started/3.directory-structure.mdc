@@ -1,0 +1,159 @@
+---
+title: Directory structure
+description: What every folder under src/ means, and what gets auto-loaded.
+navigation:
+  icon: i-lucide-folder-tree
+---
+
+The framework follows a **convention-over-configuration** approach inspired by Nuxt. Everything under `src/` is auto-discovered.
+
+## The full layout
+
+::file-tree
+
+- discord.config.ts
+- src
+  - bot.ts
+  - main.ts{title="optional override"}
+  - api.ts{title="optional, requires config.api.enabled"}
+  - web.ts{title="optional, requires config.web.enabled"}
+  - commands
+    - ping.ts
+    - admin
+      - kick.ts
+      - user.ts{title="parent — has subs folder"}
+      - user
+        - kick.ts
+        - ban.ts
+  - components
+    - vote.ts
+  - modals
+    - feedback.ts
+  - middlewares
+    - cooldown.ts
+  - crons
+    - daily-cleanup.ts
+  - events
+    - message-create.ts
+  - utils
+    - shared
+    - bot
+- .env
+- package.json
+::
+
+## What each folder does
+
+::field-group
+  ::field{name="bot.ts" type="required"}
+  The bot's identity. Token, intents, presence, hooks.
+  [`defineBot()`](/concepts/bot)
+  ::
+
+  ::field{name="commands/" type="auto-loaded"}
+  Slash + message commands. Filename = command name. Folder = category (for `/help`) or subcommand parent.
+  [Commands](/concepts/commands) · [Subcommands](/concepts/subcommands)
+  ::
+
+  ::field{name="components/" type="auto-loaded"}
+  Button + select-menu handlers. Routed via `group:type` custom_id.
+  [Components](/concepts/components)
+  ::
+
+  ::field{name="modals/" type="auto-loaded"}
+  Popup form handlers. Fields typed via `as const`.
+  [Modals](/concepts/modals)
+  ::
+
+  ::field{name="middlewares/" type="auto-loaded"}
+  Pre-command hooks: cooldown, permission checks, guildOnly, custom logic.
+  [Middleware](/concepts/middleware)
+  ::
+
+  ::field{name="crons/" type="auto-loaded"}
+  Scheduled tasks via cron expressions (croner-powered).
+  [Cron](/concepts/cron)
+  ::
+
+  ::field{name="events/" type="auto-loaded"}
+  Raw Discord Gateway event handlers (`MESSAGE_CREATE`, `GUILD_MEMBER_ADD`, …).
+  [Events](/concepts/events)
+  ::
+
+  ::field{name="utils/" type="opt-in auto-import"}
+  Scoped helper modules. `utils/shared/*` available everywhere; `utils/bot/*` only in command handlers; same for `api/` and `web/`. Auto-imports land in Wave 14.
+  ::
+
+  ::field{name="api.ts" type="opt-in"}
+  HTTP API surface. Requires `config.api.enabled = true` in `discord.config.ts`.
+  ::
+
+  ::field{name="web.ts" type="opt-in"}
+  Web UI surface. Requires `config.web.enabled = true` AND `api.enabled = true`.
+  ::
+
+  ::field{name="main.ts" type="escape hatch"}
+  Override the framework's auto-generated entry. 99% of projects leave this absent. Touch it only when you need to interleave startup logic.
+  ::
+::
+
+## Loader rules at a glance
+
+::card-group
+  ::u-page-card
+
+  ---
+
+  icon: i-lucide-file-plus
+  title: Underscore = ignored
+  description: Files starting with `_` (e.g. `_helpers.ts`) are skipped by every loader. Use them for internal helpers shared between sibling files.
+
+  ---
+
+  ::
+
+## ::u-page-card
+
+icon: i-lucide-layers
+title: Depth limit = 3
+description: `commands/<category>/<parent>/<sub>.ts` is the deepest legal path. Three levels and only when the second segment has a parent `.ts` sibling.
+
+---
+
+::
+
+## ::u-page-card
+
+icon: i-lucide-fingerprint
+title: Unique names
+description: Two commands with the same `name`, two components with the same `group` → loader throws at startup. Catch typos before they ship.
+
+---
+
+::
+
+## ::u-page-card
+
+icon: i-lucide-refresh-cw
+title: Hot reload everywhere
+description: `discord-typed dev` watches every loader directory. Editing a command, a cron, even framework internals (via stub mode) restarts the process safely.
+
+---
+
+::
+::
+
+## File-name conventions
+
+  | Pattern                                                   | Meaning                                                      |
+  | --------------------------------------------------------- | ------------------------------------------------------------ |
+  | `commands/ping.ts`                                        | `/ping` — top-level slash command                            |
+  | `commands/admin/kick.ts`                                  | `/kick` with `category="admin"` (for `/help` grouping)       |
+  | `commands/user.ts` + `commands/user/<sub>.ts`             | `/user <sub>` — parent + subcommands                         |
+  | `commands/admin/user.ts` + `commands/admin/user/<sub>.ts` | `/user <sub>`, category="admin"                              |
+  | `commands/_helpers.ts`                                    | Skipped (underscore prefix)                                  |
+  | `components/vote.ts`                                      | Component group `"vote"` — handles `vote:*` custom_ids       |
+  | `modals/feedback.ts`                                      | Modal group `"feedback"`                                     |
+  | `events/message-create.ts`                                | Free-form filename; the `event` field inside is what matters |
+  | `crons/daily.ts`                                          | Free-form filename; `name` field must be unique              |
+  | `middlewares/cooldown.ts`                                 | Free-form; `name` field for log tagging                      |

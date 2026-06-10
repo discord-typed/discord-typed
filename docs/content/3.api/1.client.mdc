@@ -1,0 +1,108 @@
+---
+title: Client
+description: The top-level Client instance — gateway, REST, channels, messages, threads, hooks.
+navigation:
+  icon: i-lucide-cpu
+---
+
+You rarely construct `Client` yourself — the framework does it inside `startApp()` and exposes it everywhere via `context.client` (or directly to your hooks).
+
+## Properties
+
+::field-group
+::field{name="rest" type="RestClient"}
+Low-level Discord REST client (ofetch-based). Use the higher-level namespaces below first.
+::
+
+::field{name="gateway" type="GatewayClient"}
+WebSocket gateway connection. Mostly internal; users hook into events via `events/`.
+::
+
+::field{name="hooks" type="Hookable<ClientHooks>"}
+Hookable event emitter. Tap into `client:ready`, `gateway:open`, `gateway:close`, `gateway:packet`, `rest:request`, `rest:response`, `client:error`.
+::
+
+::field{name="logger" type="ConsolaInstance"}
+Pre-tagged logger (`[client]`). For your own code, prefer `useLogger("yourTag")`.
+::
+
+::field{name="channels" type="ChannelsApi"}
+[Channel operations](/api/channels) — `send`, `fetch`, `fetchMessages`, `follow`.
+::
+
+::field{name="messages" type="MessagesApi"}
+[Message operations](/api/messages) — `fetch`, `edit`, `delete`, `react`, `pin`, `publish`, `bulkDelete`, …
+::
+
+::field{name="threads" type="ThreadsApi"}
+[Thread / forum operations](/api/threads) — create, join, archive, lock.
+::
+::
+
+## Methods
+
+### `login()`
+
+Manual gateway connect. `startApp()` calls this for you — only use if you're embedding the framework programmatically.
+
+```ts
+await client.login()
+```
+
+### `destroy()`
+
+Graceful shutdown — closes the gateway, stops the cron scheduler. The framework's SIGINT/SIGTERM handler calls this.
+
+```ts
+client.destroy()
+```
+
+### `updatePresence(input)`
+
+Send a PRESENCE_UPDATE over the gateway. Respects Discord's 5-per-60s rate limit (calls past the limit await a slot rather than failing).
+
+```ts
+await client.updatePresence({
+  status: "online",
+  activity: { type: "watching", name: "the gateway" },
+})
+```
+
+See [Presence](/concepts/presence) for the full input shape.
+
+## Hooks
+
+```ts
+client.hooks.hook("client:ready", () => {
+  console.log("bot is online")
+})
+
+client.hooks.hook("rest:request", (method, path) => {
+  console.log(`→ ${method} ${path}`)
+})
+
+client.hooks.hook("gateway:packet", (op, eventName, data) => {
+  if (op === 0) console.log("event:", eventName)
+})
+```
+
+Hooks fire in registration order. Returning a value has no effect (no cancel-by-return semantics here — that's middleware).
+
+## Constructor (advanced)
+
+```ts
+import { createClient, GatewayIntentBits } from "discord-typed"
+
+const client = createClient({
+  token: "...",
+  intents: GatewayIntentBits.Guilds,
+  rest: { timeout: 15_000, retries: 3 },
+  gateway: { largeThreshold: 50, shards: "auto" },
+})
+
+await client.login()
+```
+
+::callout{color="warning"}
+If you go this route you lose the framework's loaders (commands, components, modals, events, middlewares, crons). You'd have to wire dispatchers yourself. **For 99% of cases use `defineBot` + `startApp` and never touch `createClient` directly.**
+::

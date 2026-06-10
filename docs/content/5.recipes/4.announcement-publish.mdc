@@ -1,0 +1,84 @@
+---
+title: Announcement → publish to all followers
+description: Crosspost from a GUILD_ANNOUNCEMENT channel.
+navigation:
+  icon: i-lucide-megaphone
+---
+
+Announcement channels (type 5) let other servers "follow" them. Publishing a message replicates it to every follower instantly.
+
+## One-shot
+
+```ts
+import type { Client } from "discord-typed"
+import { Embed } from "@discord-typed/kit"
+
+async function announce(client: Client, channelId: string) {
+  const message = await client.channels.send(channelId, {
+    content: "📢 **discord-typed v1.0** is here!",
+    embeds: [
+      new Embed()
+        .setTitle("What's new")
+        .setColor("blurple")
+        .addField({ name: "Components", value: "Typed builders" })
+        .addField({ name: "Subcommands", value: "Folder convention" })
+        .setTimestamp(),
+    ],
+  })
+
+  await client.messages.publish(channelId, message.id)
+}
+```
+
+## Scheduled weekly digest
+
+```ts [src/crons/weekly-digest.ts]
+import { defineCron } from "@discord-typed/kit"
+import { Embed } from "@discord-typed/kit"
+import type { Client } from "discord-typed"
+
+const ANNOUNCEMENT_CHANNEL_ID = "1234567890"
+
+export default defineCron({
+  name: "weekly-digest",
+  schedule: "0 9 * * 1",        // Monday 09:00
+  timezone: "Asia/Taipei",
+  execute: async ({ client }) => {
+    const stats = await collectWeekStats()
+    const message = await (client as Client).channels.send(
+      ANNOUNCEMENT_CHANNEL_ID,
+      {
+        embeds: [
+          new Embed()
+            .setTitle(`Week of ${formatDate()}`)
+            .setColor("green")
+            .addField({ name: "Messages", value: `${stats.messages}`, inline: true })
+            .addField({ name: "Active members", value: `${stats.activeMembers}`, inline: true }),
+        ],
+      },
+    )
+    await (client as Client).messages.publish(
+      ANNOUNCEMENT_CHANNEL_ID,
+      message.id,
+    )
+  },
+})
+```
+
+## Make other channels follow yours
+
+If you run a network and want a hub announcement channel auto-mirrored to satellite servers:
+
+```ts
+// Once per satellite server (from a command or setup):
+await client.channels.follow(
+  hubAnnouncementId,           // source — your server
+  satelliteReceiveChannelId,   // target — their server
+)
+```
+
+After that, every `publish` on `hubAnnouncementId` shows up in `satelliteReceiveChannelId` as a forwarded message (with a "from #hub" header that Discord renders).
+
+## Rate limits
+
+Discord limits crosspost to 10 per hour per channel. The framework REST client surfaces 429s. Schedule big publish bursts accordingly — daily digests are safe, sub-hourly might bump the limit.

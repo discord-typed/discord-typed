@@ -1,0 +1,137 @@
+---
+title: Embed
+description: Fluent embed builder with named colors and validation.
+navigation:
+  icon: i-lucide-frame
+---
+
+```ts
+import { Embed, COLOR } from "@discord-typed/kit"
+
+const embed = new Embed()
+  .setTitle("Server stats")
+  .setDescription("Live numbers")
+  .setColor("blurple")
+  .setAuthor({ name: "Bot", iconUrl: "https://..." })
+  .setFooter({ text: "discord-typed" })
+  .setImage("https://example.com/large.png")
+  .setThumbnail("https://example.com/thumb.png")
+  .setTimestamp()
+  .addField({ name: "Members", value: "1,234", inline: true })
+  .addField({ name: "Online", value: "234", inline: true })
+  .addField({ name: "Channel", value: "<#1234567890>" })
+
+await context.reply({ embeds: [embed] })
+// ← framework calls .toJSON() automatically
+```
+
+## Methods
+
+::field-group
+::field{name=".setTitle(text)"}
+Embed title (up to 256 chars).
+::
+
+::field{name=".setDescription(text)"}
+Description body (up to 4096 chars). Supports Discord markdown.
+::
+
+::field{name=".setUrl(url)"}
+Makes the title clickable. Ignored if `setTitle` isn't also called.
+::
+
+::field{name=".setColor(value)"}
+Left-side accent color. Accepts:
+- Number: `0x5865F2`
+- Hex string: `"#5865F2"`
+- Named: `"blurple" | "green" | "yellow" | "red" | ...` (see COLOR below)
+::
+
+::field{name=".setTimestamp(value?)"}
+Render a timestamp at the embed footer.
+- No arg → now
+- `Date | number | string` → that time
+::
+
+::field{name=".setFooter({ text, iconUrl? })"}
+Small line at the bottom of the embed.
+::
+
+::field{name=".setImage(url)"}
+Large image attached below content.
+::
+
+::field{name=".setThumbnail(url)"}
+Small image in the top-right corner.
+::
+
+::field{name=".setAuthor({ name, url?, iconUrl? })"}
+Header line — name + optional avatar + click link.
+::
+
+::field{name=".addField({ name, value, inline? })"}
+Add one field (max 25 per embed — throws past that).
+::
+
+::field{name=".addFields([...])"}
+Convenience for adding multiple fields.
+::
+
+::field{name=".toJSON()"}
+Get the wire-shape `APIEmbed`. Usually not needed — framework calls it for you.
+::
+::
+
+## `COLOR` constants
+
+```ts
+import { COLOR } from "@discord-typed/kit"
+
+COLOR.BLURPLE   // 0x5865f2 — Discord brand
+COLOR.GREEN     // 0x57f287
+COLOR.YELLOW    // 0xfee75c
+COLOR.FUCHSIA   // 0xeb459e
+COLOR.RED       // 0xed4245
+COLOR.WHITE     // 0xffffff
+COLOR.BLACK     // 0x000000
+COLOR.GREY      // 0x4f545c
+COLOR.ORANGE    // 0xf28a3c
+COLOR.CYAN      // 0x42daeb
+```
+
+You can pass any of these directly or use the lowercase string form via `setColor("blurple")`.
+
+## Field limits (Discord side)
+
+| Field | Limit |
+| --- | --- |
+| Title | 256 |
+| Description | 4096 |
+| Field name | 256 |
+| Field value | 1024 |
+| Footer text | 2048 |
+| Author name | 256 |
+| Fields per embed | 25 |
+| Total embed payload | 6000 chars |
+
+The framework throws synchronously when you exceed field count; other limits are enforced by Discord at send time.
+
+## Multiple embeds
+
+Discord allows up to **10 embeds** per message. The framework doesn't enforce the cap (Discord will reject):
+
+```ts
+await context.reply({
+  embeds: [embed1, embed2, embed3],
+})
+```
+
+## Embed + components together
+
+```ts
+await context.reply({
+  content: "Read carefully:",
+  embeds: [new Embed().setTitle("Action required").setColor("red")],
+  components: [row(confirmButton, cancelButton)],
+})
+```

@@ -1,0 +1,155 @@
+---
+title: client.threads
+description: Create threads, forum posts, manage members and state.
+navigation:
+  icon: i-lucide-message-circle-more
+---
+
+## Create from a message
+
+Spin a discussion thread off an existing message:
+
+```ts
+const thread = await client.threads.createFromMessage(channelId, messageId, {
+  name: "discussion",
+  autoArchiveDuration: THREAD_AUTO_ARCHIVE.ONE_DAY,
+})
+```
+
+## Create standalone
+
+A thread without a parent message:
+
+```ts
+import { CHANNEL_TYPE, THREAD_AUTO_ARCHIVE } from "@discord-typed/kit"
+
+await client.threads.create(channelId, {
+  name: "secret-team-chat",
+  type: CHANNEL_TYPE.PRIVATE_THREAD,
+  autoArchiveDuration: THREAD_AUTO_ARCHIVE.ONE_WEEK,
+  invitable: false,
+})
+```
+
+## Create forum post
+
+Inside a `GUILD_FORUM` channel, a "post" is just a thread with a required initial message:
+
+```ts
+await client.threads.createForumPost(forumChannelId, {
+  name: "Wave 10 thoughts",
+  appliedTags: ["tag-id-from-discord"],
+  autoArchiveDuration: THREAD_AUTO_ARCHIVE.THREE_DAYS,
+  message: {
+    content: "First post in this thread.",
+    embeds: [new Embed().setTitle("hello forum")],
+    files: [{ name: "preview.png", data: imageBuffer }],
+  },
+})
+```
+
+::callout{color="info"}
+The framework auto-handles the multipart shape when `message.files` is present — `payload_json` carries the forum thread params with the message embedded.
+::
+
+## Member management
+
+```ts
+await client.threads.join(threadId)               // bot itself joins
+await client.threads.leave(threadId)              // bot leaves
+
+await client.threads.addMember(threadId, userId)  // pull a user in
+await client.threads.removeMember(threadId, userId)
+```
+
+## Archive / lock
+
+```ts
+await client.threads.archive(threadId)     // marked as resolved/done
+await client.threads.unarchive(threadId)
+
+await client.threads.lock(threadId)        // moderators only can unlock
+await client.threads.unlock(threadId)
+
+// Or the low-level toggle:
+await client.threads.setArchived(threadId, true)
+await client.threads.setLocked(threadId, false)
+```
+
+## Constants
+
+```ts
+import { CHANNEL_TYPE, THREAD_AUTO_ARCHIVE } from "@discord-typed/kit"
+
+CHANNEL_TYPE.PUBLIC_THREAD       // 11
+CHANNEL_TYPE.PRIVATE_THREAD      // 12
+CHANNEL_TYPE.ANNOUNCEMENT_THREAD // 10
+CHANNEL_TYPE.GUILD_FORUM         // 15
+CHANNEL_TYPE.GUILD_ANNOUNCEMENT  // 5
+
+THREAD_AUTO_ARCHIVE.ONE_HOUR     // 60 (minutes)
+THREAD_AUTO_ARCHIVE.ONE_DAY      // 1440
+THREAD_AUTO_ARCHIVE.THREE_DAYS   // 4320
+THREAD_AUTO_ARCHIVE.ONE_WEEK     // 10080
+```
+
+## Options
+
+::field-group
+::field{name="name" type="string" required}
+Thread display name (1–100 chars).
+::
+
+::field{name="type" type="CHANNEL_TYPE.{PUBLIC|PRIVATE|ANNOUNCEMENT}_THREAD"}
+For `create()` only. Forum posts ignore this — type derived from parent channel.
+::
+
+::field{name="autoArchiveDuration" type="THREAD_AUTO_ARCHIVE.*"}
+Minutes of inactivity before auto-archive.
+::
+
+::field{name="rateLimitPerUser" type="number"}
+Per-user slowmode within the thread (seconds).
+::
+
+::field{name="invitable" type="boolean"}
+Private threads only — controls whether non-moderators can add members.
+::
+::
+
+## Forum-only options
+
+::field-group
+::field{name="message" type="MessagePayload | string" required}
+Initial message of the forum thread. Same shape as `client.channels.send` — supports embeds, files, components.
+::
+
+::field{name="appliedTags" type="string[]"}
+Tag ids from the forum's `available_tags` array. Tags must already exist on the forum channel.
+::
+::
+
+## Pattern: support ticket flow
+
+```ts
+defineCommand({
+  type: "slash",
+  name: "ticket",
+  description: "Open a support ticket.",
+  execute: async (context) => {
+    const thread = await (context.client as Client).threads.createFromMessage(
+      context.interaction.channel!.id,
+      context.interaction.id,
+      {
+        name: `ticket-${context.interaction.member?.user.username ?? "anon"}`,
+        autoArchiveDuration: THREAD_AUTO_ARCHIVE.ONE_DAY,
+      },
+    )
+    await (context.client as Client).threads.addMember(thread.id, supportRoleId)
+    await context.reply({
+      content: `🎫 Opened ${thread.name} — head over there to discuss.`,
+      ephemeral: true,
+    })
+  },
+})
+```

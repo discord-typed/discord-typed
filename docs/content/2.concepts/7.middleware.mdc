@@ -1,0 +1,157 @@
+---
+title: Middleware
+description: Pre-command hooks — cooldown, permission check, custom guards.
+navigation:
+  icon: i-lucide-shield-half
+---
+
+Middlewares run **before** a command's `execute`. They can:
+
+- Inspect the incoming invocation (`userId`, `guildId`, `command`, full context)
+- Reply to the user (e.g. a cooldown warning)
+- Cancel the command by returning `false`
+
+## Define
+
+```ts [src/middlewares/log-all.ts]
+import { defineMiddleware } from "@discord-typed/kit"
+
+export default defineMiddleware({
+  name: "log-all",
+  order: 1,                       // lower = runs earlier (default 100)
+  execute: ({ command, userId, kind }) => {
+    console.log(`[${kind}] ${userId} → /${command.name}`)
+    return true                   // or omit — continues the chain
+  },
+})
+```
+
+## Built-in helpers
+
+::field-group
+  ::field{name="defineCooldown({ seconds, scope, commands? })"}
+  In-memory cooldown enforcement. Scopes: `user`, `guild`, `channel`, `user-guild`.
+
+  ```ts
+  defineCooldown({
+    seconds: 5,
+    scope: "user",
+    commands: ["ping"],         // omit for global
+    blockedMessage: (remaining) => `🐢 ${remaining}s left`,
+  })
+  ```
+  ::
+
+  ::field{name="guildOnly({ commands?, message? })"}
+  Cancels commands invoked in DMs.
+
+  ```ts
+  export default guildOnly({
+    commands: ["kick", "ban"],
+  })
+  ```
+  ::
+
+  ::field{name="ownerOnly({ ownerIds?, commands?, message? })"}
+  Restricts to bot author(s). Also reads `process.env.DISCORD_OWNER_ID` (comma-separated allowed).
+
+  ```ts
+  export default ownerOnly({
+    commands: ["eval", "shutdown"],
+  })
+  ```
+  ::
+::
+
+## Filtering
+
+Use the `commands` field to scope a middleware to specific commands by name:
+
+```ts
+defineMiddleware({
+  name: "admin-audit",
+  commands: ["kick", "ban", "purge"],
+  execute: ({ command, userId, guildId }) => {
+    void writeAuditLog({ command: command.name, userId, guildId })
+  },
+})
+```
+
+Omit `commands` → applies to every command.
+
+## Control flow
+
+```ts
+execute: async (context) => {
+  if (!allowed) {
+    await context.invocation.reply({ content: "🚫 Nope", ephemeral: true })
+    return false             // cancel — command's execute does NOT run
+  }
+  return true                // or undefined — continue
+}
+```
+
+::callout{color="warning" icon="i-lucide-alert-triangle"}
+A thrown error is treated as `false` (cancel) and logged at `error` level. Don't throw to signal "ok" — only on actual failure.
+::
+
+## Context shape
+
+```ts
+interface MiddlewareContext {
+  command: CommandDefinition       // the resolved command def
+  client: Client
+  invocation: SlashCommandContext | MessageCommandContext  // the actual surface
+  kind: "slash" | "message"
+  userId: string | undefined
+  guildId: string | undefined
+}
+```
+
+## Order
+
+`order` (number, default 100) determines run order — lower runs first. Conventional placements:
+
+| Range | Use |
+| --- | --- |
+| 0–10 | Logging, observability |
+| 10–50 | Cooldown, rate limits |
+| 50–80 | Permission / ownership checks |
+| 80–100 | Validation, body parsing |
+| 100+ | Default catch-all |
+
+## Patterns
+
+### Per-guild prefix override (preview of Wave 11)
+
+Once `useStorage` lands, message-side middleware can read a per-guild prefix and short-circuit:
+
+```ts
+defineMiddleware({
+  name: "prefix-resolver",
+  order: 5,
+  execute: async (context) => {
+    if (context.kind !== "message") return
+    const storage = useStorage("settings")
+    const customPrefix = await storage.get(`prefix:${context.guildId}`)
+    if (customPrefix && !context.invocation.message.content.startsWith(customPrefix)) {
+      return false   // not our prefix — skip
+    }
+  },
+})
+```
+
+### Argument validation
+
+```ts
+defineMiddleware({
+  name: "no-empty",
+  commands: ["say"],
+  execute: ({ invocation, kind }) => {
+    if (kind === "message" && invocation.args.length === 0) {
+      void invocation.reply("Need text to say.")
+      return false
+    }
+  },
+})
+```

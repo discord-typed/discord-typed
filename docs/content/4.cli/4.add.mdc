@@ -1,0 +1,113 @@
+---
+title: discord-typed add
+description: Scaffold new commands, events, modals, middlewares, and more.
+navigation:
+  icon: i-lucide-file-plus
+---
+
+```bash
+discord-typed add <type> <name> [--category=<cat>] [--force]
+```
+
+## Generators
+
+::field-group
+  ::field{name="command" type="src/commands/<name>.ts"}
+  Slash command template. Pass `--category=<name>` to nest under a category folder.
+  ::
+
+  ::field{name="message-command" type="src/commands/<name>.ts"}
+  Prefix-based message command template.
+  ::
+
+  ::field{name="event" type="src/events/<name>.ts"}
+  Gateway event handler. Defaults to `MESSAGE_CREATE` — edit to suit.
+  ::
+
+  ::field{name="middleware" type="src/middlewares/<name>.ts"}
+  Empty middleware skeleton.
+  ::
+
+  ::field{name="cron" type="src/crons/<name>.ts"}
+  Scheduled task, default schedule `0 * * * *` (hourly).
+  ::
+
+  ::field{name="util" type="src/utils/<scope>/<name>.ts"}
+  Shared helper. Pass `--category=bot|api|web|shared` to choose scope.
+  ::
+
+  ::field{name="page" type="src/pages/<name>.vue"}
+  Vue page for the web UI (requires `web.enabled`).
+  ::
+
+  ::field{name="layout" type="src/layouts/<name>.vue"}
+  Vue layout for the web UI.
+  ::
+
+  ::field{name="route" type="src/server/routes/<name>.ts"}
+  h3 event handler for the API layer.
+  ::
+::
+
+## Examples
+
+```bash
+# Plain slash command
+discord-typed add command ping
+# → src/commands/ping.ts
+
+# With category (for /help grouping)
+discord-typed add command kick --category=admin
+# → src/commands/admin/kick.ts
+
+# Cron
+discord-typed add cron daily-cleanup
+# → src/crons/daily-cleanup.ts
+
+# Event handler
+discord-typed add event member-join
+# → src/events/member-join.ts  (you edit the event field to GUILD_MEMBER_ADD)
+
+# Util in bot-only scope
+discord-typed add util format-time --category=bot
+# → src/utils/bot/format-time.ts
+```
+
+## Flags
+
+::field-group
+  ::field{name="--category <name>"}
+  For `command`: parent folder name = `/help` category. For `util`: scope folder (`bot` / `api` / `web` / `shared`).
+  ::
+
+  ::field{name="--force"}
+  Overwrite if file exists. Without this, the CLI errors rather than clobber.
+  ::
+
+  ::field{name="--cwd <dir>"}
+  Run from a different working directory.
+  ::
+::
+
+## Templates
+
+Templates live inside the CLI source. They produce minimal, type-safe scaffolds:
+
+```ts [generated commands/ping.ts]
+import { defineCommand } from "@discord-typed/kit"
+
+export default defineCommand({
+  type: "slash",
+  name: "ping",
+  description: "TODO: describe ping.",
+  execute: async (context) => {
+    await context.reply({ content: "TODO: implement ping" })
+  },
+})
+```
+
+Editing the scaffold tracks the framework's API — no copy-paste from docs needed.
+
+::callout{color="info"}
+Want a different starter template? Wave 13 will support local template overrides via `templates/` in your project root.
+::

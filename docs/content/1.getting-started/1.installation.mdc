@@ -1,0 +1,94 @@
+---
+title: Installation
+description: Spin up a new discord-typed project in under a minute.
+navigation:
+  icon: i-lucide-download
+---
+
+## Requirements
+
+::u-card
+  ::field-group
+    ::field{name="Bun" type=">= 1.1"}
+    The framework is bun-first. CLI scripts, hot reload, and `discord-typed build --compile` all rely on Bun.
+    ::
+
+    ::field{name="Node.js" type=">= 20.11" required="optional"}
+    Only required if you want to run the compiled binary on a host without Bun installed. Build still happens via Bun.
+    ::
+
+    ::field{name="Discord application" type="required"}
+    Create one at [discord.com/developers/applications](https://discord.com/developers/applications). You need the **Bot Token** and the **Application ID**.
+    ::
+  ::
+::
+
+## Scaffold a project
+
+::code-group
+
+```bash [bun]
+bunx @discord-typed/cli init my-bot
+cd my-bot
+bun install
+```
+
+```bash [pnpm]
+pnpm dlx @discord-typed/cli init my-bot
+cd my-bot
+pnpm install
+```
+
+```bash [npm]
+npx @discord-typed/cli init my-bot
+cd my-bot
+npm install
+```
+
+::
+
+## Configure environment
+
+Copy the example env file and fill in your bot credentials:
+
+```bash
+cp .env.example .env
+```
+
+```bash [.env]
+DISCORD_TOKEN=         # from Bot → Reset Token
+DISCORD_APPLICATION_ID= # from General Information
+DISCORD_DEV_GUILD_ID=  # right-click your test server → Copy Server ID
+```
+
+::callout{color="warning" icon="i-lucide-shield-alert"}
+**Never commit `.env` to git.** The project's `.gitignore` excludes it by default. If you need shared secrets, use `dotenvx encrypt` to commit an encrypted variant.
+::
+
+## Run
+
+```bash
+bun discord-typed dev
+```
+
+You should see your bot connect to Discord and register its slash commands to the dev guild:
+
+```ansi
+⟐ injected env (3) from .env · dotenvx@1.69
+[dev] ◐ Starting dev (bootstrap=.discord-typed/dev-entry.mjs)
+[commands] ℹ Loaded 1 command(s) — slash=1
+[slash-sync] ✔ Pushed 1 command(s) to guild 1501...
+[client] ◐ Logging in to Discord
+[gateway] ℹ Connecting to wss://gateway.discord.gg/?v=10
+[bot.ts] ready hook fired
+```
+
+## ::u-button
+
+to: /getting-started/first-bot
+trailing-icon: i-lucide-arrow-right
+
+---
+
+    Build your first command
+::

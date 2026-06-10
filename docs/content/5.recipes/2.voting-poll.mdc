@@ -1,0 +1,79 @@
+---
+title: Yes/No voting poll
+description: Slash command + button component + typed result handler.
+navigation:
+  icon: i-lucide-bar-chart-2
+---
+
+Three small files. No `custom_id` written by hand.
+
+## 1. The component
+
+```ts [src/components/vote.ts]
+import { defineComponent, useLogger } from "@discord-typed/kit"
+
+const log = useLogger("vote")
+
+export default defineComponent({
+  group: "vote",
+  types: ["yes", "no"] as const,
+  execute: async (context) => {
+    log.info(`voted ${context.type}`)
+    await context.reply({
+      content: `🗳️ You voted **${context.type === "yes" ? "Yes 👍" : "No 👎"}**`,
+      ephemeral: true,
+    })
+  },
+})
+```
+
+## 2. The slash command that spawns the poll
+
+```ts [src/commands/poll.ts]
+import { defineCommand, row } from "@discord-typed/kit"
+import vote from "../components/vote.ts"
+
+export default defineCommand({
+  type: "slash",
+  name: "poll",
+  description: "Drop a yes/no poll with buttons.",
+  execute: async (context) => {
+    await context.reply({
+      content: "🗳️ **Vote!**",
+      components: [
+        row(
+          vote.button({ type: "yes", style: "success", label: "Yes 👍" }),
+          vote.button({ type: "no",  style: "danger",  label: "No 👎"  }),
+        ),
+      ],
+    })
+  },
+})
+```
+
+That's it. Slash `/poll` deploys via `discord-typed dev`, button clicks route to `vote` via `group:type` matching, no Discord IDs in user code.
+
+## Carrying poll id
+
+If you want to track which poll a vote belongs to, encode it as a suffix:
+
+```ts
+vote.button({ type: "yes", suffix: pollId, style: "success", label: "Yes" })
+// custom_id becomes "vote:yes:<pollId>"
+```
+
+In the handler:
+
+```ts
+execute: (context) => {
+  const pollId = context.params[1]   // ["yes", "<pollId>"]
+  // tally per-poll
+}
+```
+
+## TS catches typos
+
+```ts
+vote.button({ type: "maybe", ... })
+// ❌ TS error: Argument 'maybe' not assignable to 'yes' | 'no'
+```
