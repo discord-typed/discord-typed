@@ -63,7 +63,7 @@
   "dependencies": {
     "c12": "^2.0.1",
     "consola": "^3.3.3",
-    "croner": "^9.0.0",
+    "croner": "^10.0.1",
     "crossws": "^0.4.1",
     "defu": "^6.1.4",
     "discord-api-types": "^0.37.115",
