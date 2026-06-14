@@ -10,6 +10,6 @@
   "access": "public",
   "baseBranch": "develop",
   "updateInternalDependencies": "patch",
-  "ignore": ["@discord-typed/playground"],
+  "ignore": ["playground"],
   "privatePackages": { "version": false, "tag": false }
 }
