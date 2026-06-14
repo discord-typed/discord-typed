@@ -19,9 +19,11 @@
 
 import { defineCommand } from "citty"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "pathe"
+import { dirname, isAbsolute, join, relative, resolve } from "pathe"
 import { loadDiscordTypedConfig } from "@discord-typed/kit"
 import { useLogger } from "discord-typed/logger"
+
+const SAFE_SEGMENT = /^[\w-]+$/
 
 const logger = useLogger("add")
 
@@ -194,6 +196,19 @@ export const addCommand = defineCommand({
       process.exit(1)
     }
 
+    if (!SAFE_SEGMENT.test(args.name)) {
+      logger.error(
+        `Invalid name "${args.name}": only letters, digits, _ and - are allowed.`,
+      )
+      process.exit(1)
+    }
+    if (args.category !== undefined && !SAFE_SEGMENT.test(args.category)) {
+      logger.error(
+        `Invalid category "${args.category}": only letters, digits, _ and - are allowed.`,
+      )
+      process.exit(1)
+    }
+
     const cwd = resolve(process.cwd(), args.cwd)
     const { config, rootDir } = await loadDiscordTypedConfig({ cwd })
     const srcDir = config.srcDir ?? "src"
@@ -202,6 +217,12 @@ export const addCommand = defineCommand({
       category: args.category,
     })
     const absolute = join(rootDir, srcDir, relativePath)
+
+    const relativeToRoot = relative(rootDir, absolute)
+    if (relativeToRoot.startsWith("..") || isAbsolute(relativeToRoot)) {
+      logger.error(`Refusing to write outside project root: ${absolute}`)
+      process.exit(1)
+    }
 
     if (existsSync(absolute) && !args.force) {
       logger.error(`${absolute} already exists (use --force to overwrite)`)

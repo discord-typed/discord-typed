@@ -19,14 +19,13 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: write # for GitHub Release + tag push
-  id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
-
 jobs:
   release:
     name: Publish to npm
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # for GitHub Release + tag push
+      id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
     steps:
       - uses: actions/checkout@v4
         with:
