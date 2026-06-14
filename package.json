@@ -23,10 +23,10 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest --passWithNoTests",
-    "prepare": "bun run stub && husky",
+    "prepare": "bun run stub; husky || true",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "bun run build && changeset publish",
+    "release": "changeset publish",
     "legal:translate": "dotenvx run -- bun scripts/translate-legal.ts",
     "legal:translate:force": "dotenvx run -- bun scripts/translate-legal.ts --force"
   },
