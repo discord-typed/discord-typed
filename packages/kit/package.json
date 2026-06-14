@@ -1,0 +1,47 @@
+{
+  "name": "@discord-typed/kit",
+  "version": "1.0.0",
+  "description": "Toolkit for authoring discord-typed configs, modules, and plugins.",
+  "license": "GPL-3.0-or-later",
+  "author": "naruko_hstk",
+  "contributors": [
+    "naruko_hstk",
+    "Anthropic, PBC (https://www.anthropic.com)"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/discord-typed/discord-typed.git",
+    "directory": "packages/kit"
+  },
+  "homepage": "https://github.com/discord-typed/discord-typed#readme",
+  "bugs": "https://github.com/discord-typed/discord-typed/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "unbuild",
+    "stub": "unbuild --stub",
+    "dev": "unbuild --stub"
+  },
+  "dependencies": {
+    "c12": "^2.0.1",
+    "consola": "^3.3.3",
+    "defu": "^6.1.4",
+    "hookable": "^5.5.3",
+    "pathe": "^2.0.1"
+  },
+  "peerDependencies": {
+    "discord-typed": "workspace:*"
+  }
+}

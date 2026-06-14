@@ -1,0 +1,100 @@
+---
+title: Events
+description: Raw Gateway event handlers — multiple handlers per event allowed.
+navigation:
+  icon: i-lucide-radio-tower
+---
+
+`defineEvent` registers a handler for any [Discord Gateway dispatch event](https://discord.com/developers/docs/topics/gateway-events#receive-events). Multiple files can listen to the same event — all fire.
+
+## Example: log every non-bot message
+
+```ts [src/events/log-messages.ts]
+import { defineEvent } from "@discord-typed/kit"
+import type { APIMessage } from "discord-typed"
+
+export default defineEvent<APIMessage>({
+  event: "MESSAGE_CREATE",
+  execute: (message) => {
+    if (message.author?.bot) return
+    console.log(`${message.author?.username}: ${message.content}`)
+  },
+})
+```
+
+## Common events
+
+| Event                 | Payload (loose)                 | Use                                                                                |
+| --------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| `READY`               | session info                    | One-time setup post-login                                                          |
+| `MESSAGE_CREATE`      | `APIMessage`                    | New messages                                                                       |
+| `MESSAGE_UPDATE`      | partial message                 | Edited messages                                                                    |
+| `MESSAGE_DELETE`      | `{ id, channel_id, guild_id? }` | Deletions                                                                          |
+| `GUILD_MEMBER_ADD`    | `APIGuildMember & { guild_id }` | Welcome messages                                                                   |
+| `GUILD_MEMBER_REMOVE` | `{ user, guild_id }`            | Goodbye / audit                                                                    |
+| `VOICE_STATE_UPDATE`  | voice state                     | Voice channel tracking                                                             |
+| `TYPING_START`        | `{ user_id, channel_id, ... }`  | Typing indicators                                                                  |
+| `INTERACTION_CREATE`  | `APIInteraction`                | **Don't handle directly** — let the dispatcher route to commands/components/modals |
+
+::callout{color="warning" icon="i-lucide-alert-triangle"}
+Don't handle `INTERACTION_CREATE` manually unless you know what you're doing. The framework's dispatcher routes those to commands, components, and modals automatically. Hooking it yourself can interfere.
+::
+
+## once
+
+Run a handler exactly one time per process lifetime:
+
+```ts
+defineEvent({
+  event: "READY",
+  once: true,
+  execute: () => {
+    void seedDatabase()
+  },
+})
+```
+
+## Multiple handlers per event
+
+Put one file per concern — the framework runs all of them when the event fires.
+
+::file-tree
+
+- events
+  - log-messages.ts{title="MESSAGE_CREATE — logging"}
+  - profanity-filter.ts{title="MESSAGE_CREATE — moderation"}
+  - welcome.ts{title="GUILD_MEMBER_ADD"}
+::
+
+## Context
+
+```ts
+execute: (payload, { client }) => {
+  // client is the Client instance — call client.channels.send(), etc.
+}
+```
+
+Inside the handler, the logger automatically picks up the user id from `payload.author.id` / `payload.member.user.id` / similar via [AsyncLocalStorage](/api/logger), so `useLogger("...")` calls inside the handler are auto-tagged.
+
+## Catching everything
+
+If you need a debug net during development:
+
+```ts [src/events/debug-all.ts]
+import { defineEvent } from "@discord-typed/kit"
+
+// Wildcard "*" is not supported — register one per event you care about.
+// Or use the lower-level `client.hooks.hook("gateway:packet", ...)` from setup().
+```
+
+For truly catching everything, hook into the gateway directly in `bot.ts`:
+
+```ts
+defineBot({
+  setup: ({ client }) => {
+    client.hooks.hook("gateway:packet", (op, eventName, data) => {
+      if (op === 0) console.log("dispatch:", eventName)
+    })
+  },
+})
+```

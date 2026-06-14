@@ -1,0 +1,69 @@
+---
+title: Rotating presence
+description: Bot status text changes on a schedule.
+navigation:
+  icon: i-lucide-refresh-cw
+---
+
+```ts [src/crons/rotate-status.ts]
+import { defineCron, useLogger } from "@discord-typed/kit"
+import type { Client } from "discord-typed"
+
+const log = useLogger("rotate-status")
+
+const messages = [
+  "watching the gateway",
+  "listening to your bug reports",
+  "compiling Wave 11",
+  "discord-typed v0.0.0",
+] as const
+
+let index = 0
+
+export default defineCron({
+  name: "rotate-status",
+  schedule: "0 */1 * * * *",   // every minute (6-field cron with seconds)
+  execute: async ({ client }) => {
+    const text = messages[index++ % messages.length]
+    log.info(`rotating to "${text}"`)
+    await (client as Client).updatePresence({
+      status: "online",
+      activity: { type: "custom", state: text },
+    })
+  },
+})
+```
+
+That single file does:
+
+- Registers a cron that fires every minute (croner expression)
+- On each tick, advances through the messages array
+- Calls `client.updatePresence(...)` — built-in rate-limit guard means even bad schedules won't burn through Discord's 5-per-60s cap
+
+## Variations
+
+::tabs
+  ::div{label="random instead of cyclic"}
+  ```ts
+  const text = messages[Math.floor(Math.random() * messages.length)]
+  ```
+  ::
+
+  ::div{label="dynamic from external source"}
+  ```ts
+  execute: async ({ client }) => {
+    const stats = await fetchLiveStats()
+    await (client as Client).updatePresence({
+      status: "online",
+      activity: { type: "watching", name: `${stats.guildCount} guilds` },
+    })
+  }
+  ```
+  ::
+
+  ::div{label="weekday hours only"}
+  ```ts
+  schedule: "0 */15 9-17 * * 1-5"  // every 15 min, 09:00-17:59, Mon-Fri
+  ```
+  ::
+::

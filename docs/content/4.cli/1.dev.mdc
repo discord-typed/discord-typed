@@ -1,0 +1,97 @@
+---
+title: discord-typed dev
+description: Hot-reload dev server with auto slash command sync to the dev guild.
+navigation:
+  icon: i-lucide-play
+---
+
+```bash
+discord-typed dev
+```
+
+What it does:
+
+1. Loads env via `dotenvx` (in-process — no PATH issues)
+2. Loads `discord.config.ts` via `c12`
+3. Writes a bootstrap entry to `.discord-typed/dev-entry.mjs`
+4. Spawns `bun --watch <bootstrap>` — Bun's native file watcher
+5. Bootstrap calls `startApp({ deploy: "dev" })` — auto-deploys slash commands to `config.application.devGuildId`
+6. Any source file change → bun restarts process → framework redeploys IF the slash payload hash changed
+
+## Flags
+
+::field-group
+  ::field{name="--cwd" type='"."'}
+  Working directory. Default: current directory.
+  ::
+
+  ::field{name="--envFile / --env-file" type='".env"'}
+  Env file path. Loaded in-process before spawning bun.
+  ::
+
+  ::field{name="--noDeploy / --no-deploy" type="boolean"}
+  Skip auto slash deploy on start. Bot still runs; you need `discord-typed deploy --guild=<id>` to sync.
+  ::
+::
+
+## Watch behaviour
+
+::field-group
+  ::field{name="bun --watch" type="full process restart"}
+  Any file in the import graph changes → process restarts. Connection re-establishes (~1-2s downtime).
+  ::
+
+  ::field{name="Deploy cache" type="hash short-circuit"}
+  Most restarts won't re-deploy: the slash payload hash matches the cached one in `.discord-typed/.deploy-cache.json`. Only when you actually change a command's name/options/etc. does Discord get a new push.
+  ::
+
+  ::field{name="Framework code edits" type="also hot-reloads"}
+  Because `unbuild --stub` mode resolves `discord-typed` to source TS, editing the framework itself also triggers reload. Useful when contributing.
+  ::
+::
+
+## What gets watched
+
+By default Bun watches every file in the import graph. That means:
+
+- `src/**/*.ts`
+- `discord.config.ts`
+- node_modules entries you've imported (transitively)
+
+Files you've never imported won't trigger restart. If you add a new command file, an existing process won't auto-discover it — but `bun --watch` itself detects new files in watched directories.
+
+## Common output
+
+```ansi
+⟐ injected env (4) from .env · dotenvx@1.69
+[dev] ◐ Starting dev (bootstrap=...)
+[dev] ℹ watching: /path/to/src
+[startApp] ℹ Starting bot: my-bot
+[commands] ℹ Loaded 6 command(s) — slash=6, message keys=2
+[components] ℹ Loaded 1 component handler(s)
+[modals] ℹ Loaded 1 modal handler(s)
+[middlewares] ℹ Loaded 1 middleware(s)
+[crons] ℹ Loaded 1 cron(s)
+[events] ℹ Loaded 1 event handler(s) across 1 event(s)
+[slash-sync] ℹ [cache hit] 1501... unchanged (7 command(s)) — skipping
+[client] ◐ Logging in to Discord
+[gateway] ℹ Connecting to wss://gateway.discord.gg/?v=10
+[bot.ts] ready hook fired
+[cron] ℹ Started 1 cron job(s)
+```
+
+## Troubleshooting
+
+::field-group
+  ::field{name="No dev guild deploy" type="config issue"}
+  Ensure `discord.config.ts` has `application.devGuildId` set (or env-driven).
+  ::
+
+  ::field{name="429 Too Many Requests" type="cache should have prevented this"}
+  If you ran `discord-typed dev` before the cache feature shipped, delete `.discord-typed/.deploy-cache.json` and try again. Cooldown is ~1 hour for global, faster for guild.
+  ::
+
+  ::field{name="Module not found errors" type="stale build"}
+  Run `bun install` to refresh workspace symlinks, then retry.
+  ::
+::

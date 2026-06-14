@@ -1,0 +1,120 @@
+---
+title: client.messages
+description: Edit, delete, react, pin, publish, bulk-delete.
+navigation:
+  icon: i-lucide-message-square
+---
+
+```ts
+await client.messages.edit(channelId, messageId, "new content")
+await client.messages.delete(channelId, messageId)
+await client.messages.react(channelId, messageId, "👍")
+```
+
+## Methods
+
+### `fetch(channelId, messageId)`
+
+```ts
+const message = await client.messages.fetch(channelId, messageId)
+```
+
+### `edit(channelId, messageId, payload)`
+
+Same payload shape as `channels.send` (string or `MessagePayload` — including files).
+
+```ts
+await client.messages.edit(channelId, messageId, {
+  content: "updated",
+  components: [],   // clear buttons
+})
+```
+
+### `delete(channelId, messageId)`
+
+```ts
+await client.messages.delete(channelId, messageId)
+```
+
+### `bulkDelete(channelId, messageIds)`
+
+Delete 2–100 messages in one call. Discord forbids deleting messages older than 2 weeks via this endpoint — fall back to per-message `delete()` for those.
+
+```ts
+await client.messages.bulkDelete(channelId, [id1, id2, id3])
+```
+
+### `react(channelId, messageId, emoji)`
+
+`emoji` is one of:
+
+- Unicode character: `"👍"`, `"🔥"`
+- Custom emoji as `"name:id"`: `"discord:870001234567890"`
+
+```ts
+await client.messages.react(channelId, messageId, "👍")
+await client.messages.react(channelId, messageId, "discord:870001234567890")
+```
+
+### `unreact(channelId, messageId, emoji)`
+
+Remove the bot's own reaction.
+
+### `clearReactions(channelId, messageId)`
+
+Remove every reaction (requires `MANAGE_MESSAGES`).
+
+### `pin(channelId, messageId)` / `unpin(channelId, messageId)`
+
+Channel pin management.
+
+### `publish(channelId, messageId)`
+
+**Crosspost** an announcement message. Source channel must be `GUILD_ANNOUNCEMENT` (type 5). Mirrors the message to every channel that follows the source.
+
+```ts
+const msg = await client.channels.send(announcementId, {
+  embeds: [new Embed().setTitle("Release 1.0!")],
+})
+await client.messages.publish(announcementId, msg.id)
+```
+
+::callout{color="info" icon="i-lucide-info"}
+Crosspost has a daily rate-limit on Discord's side (currently 10 publishes per hour per channel). The REST client surfaces 429 errors via `[rest] ERROR Discord API error 429`.
+::
+
+## Pattern: edit a message after a button click
+
+```ts
+const vote = defineComponent({
+  group: "vote",
+  types: ["yes", "no"] as const,
+  execute: async (context) => {
+    // Disable buttons on the original message:
+    await context.update({
+      content: `Vote closed — winner: ${context.type}`,
+      components: [],
+    })
+  },
+})
+```
+
+::callout{color="info"}
+`context.update()` from a component handler edits the message the button is attached to — equivalent to `client.messages.edit(...)` but routed via the interaction callback (no extra REST call).
+::
+
+## Pattern: scheduled announcement
+
+```ts
+defineCron({
+  name: "weekly-digest",
+  schedule: "0 9 * * 1",         // Monday 09:00
+  execute: async ({ client }) => {
+    const digest = await buildDigest()
+    const msg = await (client as Client).channels.send(announcementId, {
+      embeds: [digest],
+    })
+    await (client as Client).messages.publish(announcementId, msg.id)
+  },
+})
+```

@@ -1,0 +1,121 @@
+---
+title: discord-typed deploy
+description: Sync slash commands to Discord (global + per-guild in one shot).
+navigation:
+  icon: i-lucide-upload-cloud
+---
+
+```bash
+discord-typed deploy
+```
+
+Reads each command's `guildIds` field (if any) and pushes accordingly:
+
+- Commands with `guildIds: [...]` → those specific guilds
+- Commands without → global (visible everywhere the bot is)
+
+Both happen in one invocation. The deploy cache prevents re-pushing unchanged payloads.
+
+## Flags
+
+::field-group
+  ::field{name="--guild <id>"}
+  Force every command to that specific guild, regardless of declared `guildIds`. Useful for staging.
+  ::
+
+  ::field{name="--global" type="boolean"}
+  Force every command to global scope (strip `guildIds`).
+  ::
+
+  ::field{name="--dryRun / --dry-run" type="boolean"}
+  Show what would be pushed but don't call Discord. Reads the cache to report skipped targets.
+  ::
+
+  ::field{name="--clean" type="boolean"}
+  Push an empty array to every target — clears all your bot's commands.
+  ::
+
+  ::field{name="--force" type="boolean"}
+  Bypass the local hash cache; re-push every target unconditionally.
+  ::
+
+  ::field{name="--cwd / --envFile" type=""}
+  Same as [`discord-typed dev`](/cli/dev).
+  ::
+::
+
+## Cache
+
+Located at `<rootDir>/.discord-typed/.deploy-cache.json`:
+
+```json
+{
+  "<applicationId>:global": "sha256-hex",
+  "<applicationId>:<guildId>": "sha256-hex"
+}
+```
+
+When you re-deploy, the framework canonical-sorts each bucket's payload and hashes it. Match → log `[cache hit] global unchanged — skipping`. Mismatch → push and update cache.
+
+::callout{color="info"}
+The cache is gitignored. Delete it to force a full re-deploy without `--force`.
+::
+
+## Common flows
+
+::tabs
+  ::div{label="First deploy"}
+  ```bash
+  discord-typed deploy --dry-run    # verify what'll be sent
+  discord-typed deploy              # push for real
+  ```
+  ::
+
+  ::div{label="Stage to one guild"}
+  ```bash
+  discord-typed deploy --guild 1501999141645975646
+  ```
+  ::
+
+  ::div{label="Clear everything"}
+  ```bash
+  discord-typed deploy --clean --global         # wipe global
+  discord-typed deploy --clean --guild 1501...  # wipe one guild
+  ```
+  ::
+
+  ::div{label="Force re-push"}
+  ```bash
+  discord-typed deploy --force
+  ```
+  ::
+::
+
+## Output
+
+```ansi
+⟐ injected env (4) from .env
+[commands] ℹ Loaded 6 command(s) — slash=6, message keys=2
+[slash-sync] ℹ [cache hit] 1501... unchanged (7 command(s)) — skipping
+[slash-sync] ✔ Pushed 5 global command(s)
+[deploy] ✔ Done — global: 5, per-guild: {"1501...":7}
+```
+
+## Rate limits
+
+Discord rate-limits this endpoint at roughly 200 requests per day per application, and ~5 per minute on PUT bulk overwrite. The hash cache exists specifically to keep `discord-typed dev`'s frequent restarts from hitting that ceiling.
+
+If you DO hit 429:
+
+```ansi
+[rest]  ERROR  Discord API error 429: Too Many Requests
+```
+
+Wait ~1 hour for global commands to clear. For dev guilds it's usually faster. The framework's ofetch client has retry built in for transient 429s with a `Retry-After` header.
+
+## Production checklist
+
+1. ✅ All slash commands have proper `description` strings
+2. ✅ `--dry-run` first to inspect the diff
+3. ✅ For prod with both global + guild-only commands, just run `discord-typed deploy` once — the buckets sort themselves
+4. ✅ Set `--force` only when you suspect cache corruption

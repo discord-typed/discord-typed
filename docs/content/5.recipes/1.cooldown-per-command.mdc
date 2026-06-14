@@ -1,0 +1,46 @@
+---
+title: Per-command cooldown
+description: Built-in helper, two flavours of scope.
+navigation:
+  icon: i-lucide-timer
+---
+
+```ts [src/middlewares/ping-cooldown.ts]
+import { defineCooldown } from "@discord-typed/kit"
+
+export default defineCooldown({
+  seconds: 5,
+  scope: "user",
+  commands: ["ping"],
+  blockedMessage: (remaining) => `🐢 Slow down — try again in ${remaining}s`,
+})
+```
+
+That's the whole file. The loader picks it up, the dispatcher wires it, and `/ping` (or `!ping`) gets a 5-second per-user cooldown.
+
+## Scope options
+
+| Scope | One cooldown per |
+| --- | --- |
+| `"user"` | Discord user (across every guild) |
+| `"guild"` | Guild |
+| `"channel"` | Channel |
+| `"user-guild"` | (user, guild) pair |
+
+## Multiple cooldowns
+
+Put each in its own file:
+
+```ts [src/middlewares/heavy-cmd-cooldown.ts]
+export default defineCooldown({
+  seconds: 30,
+  scope: "guild",
+  commands: ["analyze", "report"],
+})
+```
+
+Both run independently — different cooldown windows for different commands.
+
+## Custom logic
+
+For more than basic cooldown, write a `defineMiddleware` and use `setTimeout`/`Map` yourself. See [Middleware](/concepts/middleware).

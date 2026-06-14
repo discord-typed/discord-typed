@@ -1,0 +1,152 @@
+---
+title: discord.config.ts
+description: All config keys, defaults, and where they're read.
+navigation:
+  icon: i-lucide-settings-2
+---
+
+```ts [discord.config.ts]
+import { defineConfig } from "@discord-typed/kit"
+
+export default defineConfig({
+  srcDir: "src",
+  outDir: ".discord-typed",
+  prefix: "!",
+
+  application: {
+    id: process.env.DISCORD_APPLICATION_ID,
+    devGuildId: process.env.DISCORD_DEV_GUILD_ID,
+  },
+
+  builtIns: { help: true },
+
+  log: {
+    level: "info",
+    redact: {
+      keys: ["jwt"],
+      values: [],
+    },
+  },
+
+  imports: { enabled: true, dirs: [] },
+
+  api: { enabled: false, port: 3000, host: "127.0.0.1" },
+  web: { enabled: false, engine: "nitro", port: 3001 },
+
+  runtimeConfig: {
+    public: {
+      appName: "my-bot",
+    },
+  },
+})
+```
+
+## Schema
+
+::field-group
+::field{name="srcDir" type='string' default='"src"'}
+Where loaders scan. Change to `"."` to put `bot.ts` / `commands/` etc. at project root.
+::
+
+::field{name="outDir" type='string' default='".discord-typed"'}
+Build / cache artefact directory. Gitignored by default.
+::
+
+::field{name="prefix" type='string' default='"!"'}
+Message command global prefix. Per-guild override coming in Wave 11.
+::
+
+::field{name="application.id" type="string"}
+Bot application id (a.k.a. CLIENT_ID). Required for `discord-typed deploy`.
+::
+
+::field{name="application.devGuildId" type="string"}
+Guild used for instant slash sync in `discord-typed dev`.
+::
+
+::field{name="builtIns.help" type="boolean" default="true"}
+Inject auto-generated `/help`. Set `false` to disable.
+::
+
+::field{name="log.level" type='"silent" | "fatal" | "error" | "warn" | "log" | "info" | "success" | "debug" | "trace" | "verbose"' default='"info"'}
+Min level to emit. Overridden by `LOG_LEVEL` env.
+::
+
+::field{name="log.redact.keys" type="string[]"}
+Object keys to omit (case-insensitive). Merged with built-in defaults (`token`, `password`, …).
+::
+
+::field{name="log.redact.values" type="string[]"}
+Literal strings to scrub from string output. `process.env.DISCORD_TOKEN` is always added.
+::
+
+::field{name="modules" type="(string | DiscordTypedModule)[]"}
+Third-party modules to load. Wave 12 — currently a stub field.
+::
+
+::field{name="imports.enabled" type="boolean" default="true"}
+Auto-import `utils/` modules (Wave 14).
+::
+
+::field{name="imports.dirs" type="string[]"}
+Custom auto-import dirs.
+::
+
+::field{name="api.enabled" type="boolean" default="false"}
+Start HTTP API alongside the bot. Requires `src/api.ts`.
+::
+
+::field{name="api.port" type="number" default="3000"}
+::
+
+::field{name="api.host" type="string" default='"127.0.0.1"'}
+::
+
+::field{name="web.enabled" type="boolean" default="false"}
+Start web UI alongside api. Requires `src/web.ts` AND `api.enabled`.
+::
+
+::field{name="web.engine" type='"nitro" | "elysia"' default='"nitro"'}
+Underlying server engine.
+::
+
+::field{name="web.port" type="number" default="3001"}
+::
+
+::field{name="runtimeConfig" type="Record<string, unknown>"}
+Free-form runtime config accessible by your code. Convention: keep things under `.public` if they're safe to expose to clients, `.private` otherwise.
+::
+::
+
+## Loading
+
+`c12` loads `discord.config.ts` from the project root. Layers:
+
+1. Built-in defaults (the framework's `CONFIG_DEFAULTS`)
+2. `discord.config.ts` from project root
+3. `.discordrc` / `discord.config.json` if you prefer JSON
+
+Layered configs are merged via `defu` — your file wins over defaults, but partial config is fine.
+
+## env overrides
+
+Env vars take precedence over corresponding config keys for security-sensitive ones:
+
+| Env var | Overrides |
+| --- | --- |
+| `LOG_LEVEL` | `log.level` |
+| `DISCORD_TOKEN` | (used directly in `bot.ts`) |
+| `DISCORD_APPLICATION_ID` | typically read into `application.id` via the config file |
+| `DISCORD_DEV_GUILD_ID` | typically read into `application.devGuildId` |
+| `DISCORD_OWNER_ID` | additional owners for `ownerOnly()` middleware |
+
+## TypeScript
+
+The config file is fully typed via `defineConfig`. Misspelled keys, wrong types → TS errors at edit time.
+
+```ts
+defineConfig({
+  prefix: 123,         // ❌ TS: Type 'number' is not assignable to type 'string'
+  webp: { ... },        // ❌ TS: Object literal may only specify known properties
+})
+```

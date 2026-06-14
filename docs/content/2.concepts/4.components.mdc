@@ -1,0 +1,163 @@
+---
+title: Components
+description: Buttons and select menus with group:type routing and zero manual custom_id.
+navigation:
+  icon: i-lucide-mouse-pointer-square
+---
+
+Discord interaction components (buttons, select menus) are routed via their `custom_id` string. discord-typed handles that entirely so you never write a custom_id by hand.
+
+## The model
+
+A **group** is a named handler. Each group declares which **types** it handles. A button you build calls into the group's `execute` with `context.type` narrowed to one of the declared values.
+
+```text
+custom_id = "<group><sep><type>[<sep><extra>]"
+sep       = ":" or "_"  (framework parses either)
+group     = handler name (e.g. "vote")
+type      = action variant (e.g. "yes")
+extra     = optional dynamic data (e.g. "pollId123")
+```
+
+You never type any of this. The `defineComponent` return value provides typed builders that construct it.
+
+## Static handler + typed builder
+
+```ts [src/components/vote.ts]
+import { defineComponent } from "@discord-typed/kit"
+
+const vote = defineComponent({
+  group: "vote",
+  types: ["yes", "no"] as const, // ← narrows context.type AND button({ type })
+  execute: async (context) => {
+    switch (context.type) {
+      // context.type is "yes" | "no" here
+      case "yes": await context.reply("👍"); break
+      case "no":  await context.reply("👎"); break
+    }
+  },
+})
+
+export default vote
+```
+
+```ts [src/commands/poll.ts]
+import { defineCommand, row } from "@discord-typed/kit"
+import vote from "../components/vote.ts"
+
+export default defineCommand({
+  type: "slash", name: "poll", description: "Vote",
+  execute: async (context) => {
+    await context.reply({
+      content: "Vote!",
+      components: [
+        row(
+          vote.button({ type: "yes", style: "success", label: "Yes" }),
+          vote.button({ type: "no",  style: "danger",  label: "No"  }),
+          // vote.button({ type: "maybe", ... })  // ❌ TS error
+        ),
+      ],
+    })
+  },
+})
+```
+
+::callout{color="success" icon="i-lucide-shield-check"}
+The `types: ["yes", "no"] as const` does **three** things at once:
+1. Narrows `context.type` to `"yes" | "no"` inside `execute`.
+2. Constrains `vote.button({ type })` to those literals at compile time.
+3. Runtime: unknown types from outside (replay attacks, third-party tooling) are silently dropped.
+::
+
+## Context shape
+
+```ts
+interface ComponentContext<TType = string> {
+  interaction: APIInteraction
+  customId: string             // raw — "vote:yes:pollId123"
+  type: TType                  // first segment after group — "yes"
+  params: string[]             // all segments after group — ["yes", "pollId123"]
+  tail: string                 // raw rest — "yes:pollId123"
+  client: Client
+  reply:  (response) => Promise<void>  // new message
+  update: (response) => Promise<void>  // edit the message the button is on
+  defer:  () => Promise<void>          // silent ack — no "interaction failed"
+  showModal: (modal) => Promise<void>  // open a modal in response
+}
+```
+
+## Carrying dynamic data
+
+Use the `suffix` parameter on `.button(...)` to encode runtime state:
+
+```ts
+vote.button({
+  type: "yes",
+  suffix: `${pollId}:${memberCount}`,  // → "vote:yes:42:128"
+  style: "success",
+  label: "Yes",
+})
+
+// In the handler:
+execute: (context) => {
+  // context.type === "yes"
+  // context.params === ["yes", "42", "128"]
+  const [, pollId, memberCount] = context.params
+}
+```
+
+## Updating vs replying
+
+::field-group
+  ::field{name="context.reply(...)" type="new message"}
+  Posts a brand-new message in the channel. Ephemeral works.
+  ::
+
+  ::field{name="context.update(...)" type="edits original"}
+  Modifies the message that the button is attached to — useful for disabling buttons after a click, swapping content, etc.
+  ::
+
+  ::field{name="context.defer()" type="silent ack"}
+  Tells Discord "I got it, no visible response coming." Use when your handler does work but produces no message.
+  ::
+
+  ::field{name="context.showModal(...)" type="popup"}
+  Opens a modal popup. Pass the result of `modal.build(...)`. See [Modals](/concepts/modals).
+  ::
+::
+
+## Link buttons
+
+Link buttons (style 5) never fire interactions — they just open a URL. Use the `linkButton()` helper:
+
+```ts
+import { linkButton, row } from "@discord-typed/kit"
+
+await context.reply({
+  components: [row(
+    linkButton({ label: "GitHub", url: "https://github.com/discord-typed/discord-typed" }),
+  )],
+})
+```
+
+## Select menus
+
+::callout{color="warning" icon="i-lucide-construction"}
+String select menu and entity select menu builders are tracked for Wave 13. For now, raw payloads work through `components: [row(rawSelectObject)]` — the loader picks up component interactions of any kind.
+::
+
+## Roadmap
+
+::field-group
+  ::field{name="Inline awaitButton()" type="Wave 6.5"}
+  One-shot promise-based pattern for confirmation flows. `const result = await context.awaitButton({ timeout: 60_000 })`.
+  ::
+
+  ::field{name="Typed select menu builders" type="Wave 13"}
+  `vote.stringSelect({ options })`, `vote.userSelect(...)` with same group/type model.
+  ::
+
+  ::field{name="Autocomplete" type="Wave 16"}
+  `ApplicationCommandAutocomplete` interaction type — typed query → choices.
+  ::
+::

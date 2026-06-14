@@ -1,0 +1,135 @@
+---
+title: client.channels
+description: Send messages, fetch history, follow announcement channels.
+navigation:
+  icon: i-lucide-hash
+---
+
+```ts
+await client.channels.send(channelId, "hello")
+```
+
+## Methods
+
+### `send(channelId, payload)`
+
+Post a new message. Payload is a string or `MessagePayload`.
+
+```ts
+await client.channels.send(channelId, "plain text")
+
+await client.channels.send(channelId, {
+  content: "with everything",
+  embeds: [new Embed().setTitle("hi")],
+  components: [row(button)],
+  files: [
+    { name: "log.txt", data: "line 1\nline 2", description: "alt text" },
+    { name: "secret.png", data: buffer, spoiler: true },
+  ],
+  allowedMentions: { parse: ["users"], roles: [], repliedUser: false },
+  reply: { messageId: "1234", failIfNotExists: false },
+})
+```
+
+Returns the created `APIMessage`.
+
+### `fetch(channelId)`
+
+Get the channel metadata.
+
+```ts
+const channel = await client.channels.fetch(channelId)
+```
+
+### `fetchMessages(channelId, options?)`
+
+List recent messages (newest first).
+
+```ts
+await client.channels.fetchMessages(channelId, { limit: 50 })
+await client.channels.fetchMessages(channelId, { before: messageId, limit: 100 })
+```
+
+Options:
+
+::field-group
+::field{name="limit" type="number"}
+1–100, default 50.
+::
+
+::field{name="before / after / around" type="message id"}
+Pagination cursors. Mutually exclusive — pass exactly one.
+::
+::
+
+### `follow(announcementChannelId, targetChannelId)`
+
+Subscribe `targetChannelId` to receive every message published from the announcement channel.
+
+```ts
+await client.channels.follow(officialAnnouncementsId, myMirrorChannelId)
+```
+
+The source must be a `GUILD_ANNOUNCEMENT` channel (type 5).
+
+## `MessagePayload` shape
+
+::field-group
+::field{name="content" type="string"}
+Plain text (up to 2000 chars).
+::
+
+::field{name="embeds" type="(Embed | APIEmbed)[]"}
+Up to 10 embeds. Builder instances auto-call `.toJSON()`.
+::
+
+::field{name="components" type="ActionRow[]"}
+Up to 5 rows of components. Use `row(button1, button2, ...)`.
+::
+
+::field{name="files" type="AttachmentInput[]"}
+Multipart file uploads. Each: `{ name, data, description?, spoiler? }`.
+::
+
+::field{name="allowedMentions" type="object"}
+Mention allow-list:
+- `parse?: ("users" | "roles" | "everyone")[]`
+- `users?: string[]`
+- `roles?: string[]`
+- `repliedUser?: boolean`
+::
+
+::field{name="reply" type="{ messageId, failIfNotExists? }"}
+Reply to an existing message in the same channel.
+::
+::
+
+## AttachmentInput
+
+```ts
+{
+  name: "log.txt",
+  data:
+    | Buffer
+    | Uint8Array
+    | ArrayBuffer
+    | Blob
+    | File
+    | string,     // string is treated as utf-8 text
+  description?: "alt text for screen readers",
+  spoiler?: false,
+}
+```
+
+When files are present, the framework switches the request to `multipart/form-data` with `payload_json` + `files[N]` parts. You don't need to think about it.
+
+## Crosspost / publish
+
+Crosspost is on the `messages` namespace, not `channels`:
+
+```ts
+const msg = await client.channels.send(announcementChannelId, "📣 release!")
+await client.messages.publish(announcementChannelId, msg.id)
+```
+
+See [client.messages](/api/messages).

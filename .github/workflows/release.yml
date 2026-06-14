@@ -19,16 +19,15 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: write # for GitHub Release + tag push
-  id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
-
 jobs:
   release:
     name: Publish to npm
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # for GitHub Release + tag push
+      id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -37,7 +36,7 @@ jobs:
           bun-version: latest
 
       - name: Setup Node (for npm publish + OIDC)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           registry-url: "https://registry.npmjs.org"

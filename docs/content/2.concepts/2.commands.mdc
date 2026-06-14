@@ -1,0 +1,166 @@
+---
+title: Commands
+description: Slash, message, and "both" commands — file-based, type-safe, hot-reloaded.
+navigation:
+  icon: i-lucide-terminal
+---
+
+## Anatomy
+
+Each `.ts` file under `src/commands/` becomes one command. Filename is informational; **`definition.name` is the source of truth** for what users type.
+
+```ts [src/commands/ping.ts]
+import { defineCommand } from "@discord-typed/kit"
+
+export default defineCommand({
+  type: "slash",
+  name: "ping",
+  description: "Replies with pong.",
+  execute: async (context) => {
+    await context.reply("🏓 Pong!")
+  },
+})
+```
+
+## Three command types
+
+::tabs
+  ::div{label="slash"}
+  Modern Discord interactions. Argument-typed via `options`, ephemeral replies supported.
+
+  ```ts
+  defineCommand({
+    type: "slash",
+    name: "kick",
+    description: "Kick a user.",
+    options: [
+      { type: 6 /* USER */, name: "target", description: "Who", required: true },
+      { type: 3 /* STRING */, name: "reason", description: "Why", required: false },
+    ],
+    execute: async (context) => {
+      // Manual option reading. For ergonomic typed options, use subcommands.
+      const target = context.interaction.data.options?.find((o) => o.name === "target")
+      await context.reply({ content: `Kicked target`, ephemeral: true })
+    },
+  })
+  ```
+  ::
+
+  ::div{label="message"}
+  Prefix-based legacy commands. Requires the `MessageContent` privileged intent.
+
+  ```ts
+  defineCommand({
+    type: "message",
+    name: "ping",
+    aliases: ["p", "pong"],
+    execute: async (context) => {
+      await context.reply(`hi ${context.message.author?.username}`)
+    },
+  })
+  ```
+
+    ::callout{color="info"}
+    The global prefix is set in `discord.config.ts` via `prefix: "!"`. Wave 11 will add per-guild override via `useStorage`.
+    ::
+  ::
+
+  ::div{label="both"}
+  Same handler invoked for either surface. Switch on `context.kind`.
+
+  ```ts
+  defineCommand({
+    type: "both",
+    name: "ping",
+    description: "Replies with pong.",
+    aliases: ["p"],
+    execute: async (context) => {
+      if (context.kind === "slash") {
+        await context.reply({ content: "🏓 (slash)", ephemeral: true })
+      } else {
+        await context.reply("🏓 (message)")
+      }
+    },
+  })
+  ```
+  ::
+::
+
+## Categories
+
+`commands/<category>/<name>.ts` automatically assigns `category = "<category>"` to that command. **Category does NOT become a Discord subcommand prefix** — it's metadata used by `/help` to group entries into embed fields.
+
+::file-tree
+- commands
+  - ping.ts{title="/ping → category General"}
+  - admin
+    - kick.ts{title="/kick → category admin"}
+    - ban.ts{title="/ban → category admin"}
+  - fun
+    - 8ball.ts{title="/8ball → category fun"}
+::
+
+To get real Discord subcommands (`/admin kick`), use the [folder-as-parent pattern](/concepts/subcommands).
+
+## Reply API
+
+`context.reply` accepts a string or `ReplyPayload`:
+
+```ts
+await context.reply("plain text")
+
+await context.reply({
+  content: "with embed and buttons",
+  embeds: [new Embed().setTitle("Hi").setColor("blurple")],
+  components: [row(vote.button({ type: "yes", label: "Yes" }))],
+  ephemeral: true, // slash only — silently dropped on message context
+  files: [{ name: "log.txt", data: "..." }], // message only; slash logs a warning
+})
+```
+
+::callout{color="info"}
+`Embed` builders auto-call `.toJSON()` — pass instances directly. See [Embed](/api/embed).
+::
+
+## Deploy strategy
+
+Slash commands are **registered to Discord's API** (separate from the JS code). Without registration, Discord doesn't know your command exists.
+
+::field-group
+  ::field{name="dev mode" type="discord-typed dev"}
+  Auto-deploys to `config.application.devGuildId`. Instant propagation, dev-only.
+  ::
+
+  ::field{name="prod" type="discord-typed deploy"}
+  Reads each command's `guildIds` (global if absent) and deploys accordingly. Single command handles both global + per-guild.
+  ::
+
+  ::field{name="cache" type=".discord-typed/.deploy-cache.json"}
+  SHA-256 hash per target — skips deploys when nothing changed. Pass `--force` to override.
+  ::
+::
+
+```ts
+// Per-command deploy scope:
+defineCommand({
+  type: "slash",
+  name: "betatest",
+  description: "...",
+  guildIds: ["1234567890"], // staging guild only
+  execute: ...,
+})
+```
+
+## Built-in `/help`
+
+The framework injects `/help` automatically. It supports `/help command:<name>` for detailed view.
+
+To disable:
+
+```ts [discord.config.ts]
+defineConfig({
+  builtIns: { help: false },
+})
+```
+
+To override, just write your own `commands/help.ts` — same name takes precedence.

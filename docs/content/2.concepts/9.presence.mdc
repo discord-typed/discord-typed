@@ -1,0 +1,129 @@
+---
+title: Presence
+description: Bot status (online/idle/dnd/invisible) and activity (Playing / Streaming / Listening / Watching / Custom / Competing).
+navigation:
+  icon: i-lucide-user-check
+---
+
+## Initial presence (IDENTIFY)
+
+Set on `defineBot` — sent to Discord immediately on login. The bot appears with this exact state from `t=0`.
+
+```ts [src/bot.ts]
+defineBot({
+  token, intents,
+  presence: {
+    status: "online",
+    activity: { type: "watching", name: "the gateway" },
+  },
+})
+```
+
+## Dynamic update
+
+After login, change presence anytime via `client.updatePresence(...)`. Built-in rate-limit guard waits if you exceed 5 calls per 60s.
+
+```ts
+await client.updatePresence({
+  status: "dnd",
+  activity: { type: "custom", state: "in a meeting" },
+})
+```
+
+## Status
+
+::field-group
+  ::field{name="online" type="🟢"}
+  Default. Green dot.
+  ::
+
+  ::field{name="idle" type="🌙"}
+  "Away". Yellow moon.
+  ::
+
+  ::field{name="dnd" type="⛔"}
+  Do Not Disturb. Suppresses Discord's notification sounds for the bot's messages on the receiver's client.
+  ::
+
+  ::field{name="invisible" type="⚫"}
+  Appears offline but stays connected and receives events. Most "hide bot" setups use this.
+  ::
+
+  ::field{name="offline" type="—"}
+  **Bots can't set this** — Discord ignores. Disconnect the gateway if you want the bot truly offline.
+  ::
+::
+
+## Activity types
+
+| Keyword | Renders as |
+| --- | --- |
+| `"playing"` | `Playing X` |
+| `"streaming"` | `Streaming X` (requires Twitch/YouTube URL) |
+| `"listening"` | `Listening to X` |
+| `"watching"` | `Watching X` |
+| `"custom"` | `X` (no prefix — just the text) |
+| `"competing"` | `Competing in X` |
+
+## Custom Status quirk
+
+For `type: "custom"`, Discord renders the **`state`** field, not `name`. The framework handles this — pass either `name` or `state`, it goes where Discord expects:
+
+```ts
+{ type: "custom", state: "thinking..." }       // ✅
+{ type: "custom", name: "thinking..." }         // ✅ — framework moves it to state
+{ type: "custom" }                               // ✅ — empty state
+```
+
+## Streaming validation
+
+Discord requires the `url` to be a real Twitch or YouTube URL — otherwise it silently falls back to "Playing". The framework warns at log time:
+
+```ts
+{ type: "streaming", name: "Debugging session", url: "https://twitch.tv/myhandle" }
+```
+
+```text [logs]
+[presence] Streaming url "https://example.com" is not Twitch/YouTube — Discord will show it as "Playing"
+```
+
+## Multiple activities?
+
+Discord's docs say "bots support 1 activity". You can pass `activities: [...]` but only the first is rendered. Stick with the singular `activity` field unless you know why.
+
+## Rate limit
+
+Discord caps presence updates at **5 per 60s per shard**. The framework's `PresenceThrottle` is a sliding window — if you go over, your `await client.updatePresence(...)` blocks until a slot frees up rather than failing.
+
+::callout{color="info"}
+For periodic rotation, use a [cron](/concepts/cron) — survives reload and integrates with the framework's lifecycle.
+::
+
+## Patterns
+
+### Status reflecting bot health
+
+```ts
+defineBot({
+  ready: ({ client }) => {
+    setInterval(async () => {
+      const status = errorRate > 0.05 ? "dnd" : "online"
+      await (client as Client).updatePresence({
+        status,
+        activity: { type: "watching", name: `${guildCount} guilds` },
+      })
+    }, 60_000)
+  },
+})
+```
+
+### Disclose deployment
+
+```ts
+ready: ({ client }) => {
+  void (client as Client).updatePresence({
+    status: "online",
+    activity: { type: "custom", state: `v${pkg.version} · build ${BUILD_ID}` },
+  })
+}
+```

@@ -1,0 +1,134 @@
+---
+title: Subcommands
+description: Folder-based subcommands with full type inference on options.
+navigation:
+  icon: i-lucide-list-tree
+---
+
+Discord native subcommands (`/admin kick @x`) are declared by **putting a folder next to the parent file**. The framework auto-detects and wires the routing.
+
+## The rule
+
+```text
+commands/<parent>.ts          ← parent meta (no execute)
+commands/<parent>/<sub>.ts    ← each sub
+```
+
+Or with a category:
+
+```text
+commands/<category>/<parent>.ts          ← parent meta
+commands/<category>/<parent>/<sub>.ts    ← each sub
+```
+
+::callout{color="warning" icon="i-lucide-alert-triangle"}
+**Maximum depth is 3.** Discord's subcommand groups (`/admin user kick`) are planned for Wave 16. Today, a sub-folder without a matching parent file throws a loader error.
+::
+
+## Example: `/user kick` / `/user ban`
+
+::file-tree
+- commands
+  - admin
+    - user.ts{title="parent meta"}
+    - user
+      - kick.ts{title="/user kick"}
+      - ban.ts{title="/user ban"}
+::
+
+```ts [src/commands/admin/user.ts]
+import { defineCommand } from "@discord-typed/kit"
+
+export default defineCommand({
+  type: "both",
+  name: "user",
+  description: "User moderation.",
+  // No execute — parent commands with subs cannot be invoked directly.
+})
+```
+
+```ts [src/commands/admin/user/kick.ts]
+import { defineSubcommand, OPTION_TYPE } from "@discord-typed/kit"
+
+export default defineSubcommand({
+  name: "kick",
+  description: "Kick a user from the guild.",
+  options: [
+    { type: OPTION_TYPE.USER, name: "target", description: "Who", required: true },
+    { type: OPTION_TYPE.STRING, name: "reason", description: "Why", required: false },
+  ] as const, // ← critical: enables type inference
+  execute: async (context) => {
+    const target = context.options.target  // string (user id) — REQUIRED, never undefined
+    const reason = context.options.reason  // string | undefined — optional
+    await context.reply(`Kicked <@${target}> for ${reason ?? "no reason"}`)
+  },
+})
+```
+
+## Type inference
+
+The `as const` on `options` lets TypeScript narrow `context.options` to a real type map:
+
+```ts
+{
+  target: string        // OPTION_TYPE.USER + required
+  reason?: string       // OPTION_TYPE.STRING + optional
+}
+```
+
+| Option type | TS value |
+| --- | --- |
+| `STRING`, `USER`, `CHANNEL`, `ROLE`, `MENTIONABLE`, `ATTACHMENT` | `string` |
+| `INTEGER`, `NUMBER` | `number` |
+| `BOOLEAN` | `boolean` |
+
+Required fields become non-optional properties; the rest are `T | undefined`.
+
+::callout{color="info"}
+Forget `as const`? Options become a wide `SubcommandOption[]`, `context.options` falls back to `Record<string, unknown>`. Your handler still works at runtime, but type safety is gone.
+::
+
+## Message + slash on the same parent
+
+Set `type: "both"` on the parent. Subs work identically on the message side; users type `!user kick @x reason`. Positional args map to declared options in order.
+
+```ts
+// !user kick @123 spam → parse:
+//   subName = "kick"
+//   subArgs = ["@123", "spam"]
+//   → context.options = { target: "123", reason: "spam" }
+```
+
+USER / ROLE / CHANNEL types auto-strip the mention wrapper (`<@123>` → `"123"`). INTEGER / NUMBER are parsed. BOOLEAN accepts `true | yes | 1 | on` (case-insensitive).
+
+## Loader behaviour
+
+::field-group
+  ::field{name="Parent must have no execute()" type="enforced"}
+  Discord forbids invoking a parent that has subcommands. The loader throws at startup if you accidentally leave one in.
+  ::
+
+  ::field{name="Sub folder = sibling .ts" type="enforced"}
+  A folder at `commands/<X>/<Y>/` is only treated as a sub container if `commands/<X>/<Y>.ts` exists. Otherwise it's a sub-category attempt → loader error with hint.
+  ::
+
+  ::field{name="Each sub must have execute()" type="required"}
+  Subs without an `execute` are skipped with a warning.
+  ::
+
+  ::field{name="Sub names must be unique within a parent" type="enforced"}
+  Duplicate sub names throw.
+  ::
+::
+
+## /help integration
+
+`/help` flattens parents-with-subs — each sub appears as its own `/parent sub` line, all under the parent's category:
+
+```
+admin
+  /user kick — Kick a user from the guild.
+  /user ban  — Ban a user from the guild.
+General
+  /ping — Replies with pong.
+```

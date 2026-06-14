@@ -1,0 +1,160 @@
+---
+title: Logger
+description: useLogger, configureLogger, redaction, AsyncLocalStorage user id.
+navigation:
+  icon: i-lucide-list
+---
+
+```ts
+import { useLogger } from "@discord-typed/kit"
+
+const log = useLogger("ping")
+log.info("invoked")
+// → [ping] [<discord-user-id>] ℹ invoked
+```
+
+## Why a wrapper?
+
+The framework wraps consola to add three things on every call:
+
+1. **Auto user id** — pulled from AsyncLocalStorage, set per command/event invocation by the dispatcher
+2. **Token redaction** — object keys matching `token`/`password`/`secret`/`apiKey`/`authorization` are omitted from output; the bot token's literal string is scrubbed from any printed string
+3. **Per-namespace tags** — `useLogger("ping").info(...)` produces `[ping] ...`
+
+You can still use `console.log` for ad-hoc debugging — but it bypasses redaction. Prefer `useLogger`.
+
+## Levels
+
+```ts
+log.fatal("…")     // 0
+log.error("…")     // 0
+log.warn("…")      // 1
+log.log("…")       // 2
+log.info("…")      // 3 — default minimum
+log.success("…")   // 3
+log.fail("…")      // 3
+log.ready("…")     // 3
+log.start("…")     // 3
+log.debug("…")     // 4
+log.trace("…")     // 5
+```
+
+Set the threshold globally via:
+
+```ts [discord.config.ts]
+defineConfig({
+  log: { level: "debug" },
+})
+```
+
+Or via env (takes precedence):
+
+```bash
+LOG_LEVEL=debug bun discord-typed dev
+```
+
+## Redaction
+
+By default these keys vanish entirely from object output:
+
+```text
+token  password  secret  apikey  api_key
+authorization  auth  x-api-key  client_secret
+```
+
+Add more via config:
+
+```ts [discord.config.ts]
+defineConfig({
+  log: {
+    redact: {
+      keys: ["jwt", "session"],
+      values: [process.env.STRIPE_KEY!],  // literal strings stripped from output
+    },
+  },
+})
+```
+
+The bot token from `process.env.DISCORD_TOKEN` is **always** added to the values list — even if you forget.
+
+## Demo
+
+```ts
+log.info({
+  // these vanish from log output:
+  token: "sk-ABC123",
+  password: "hunter2",
+  // these survive:
+  user: "alice",
+  ok: true,
+})
+// → [ping] [123456...] ℹ { user: 'alice', ok: true }
+```
+
+```ts
+log.info(`request body: ${JSON.stringify(payload)}`)
+// → "...DISCORD_TOKEN..." in the payload → output shows "...[REDACTED]..."
+```
+
+## User id auto-tag
+
+The dispatcher wraps every command/event execution in an AsyncLocalStorage scope:
+
+```text
+[ping] [1471543590504370348] ℹ invoked
+       └─ user id auto-attached
+```
+
+You don't have to pass it. Any `useLogger(...)` call inside the handler (including transitively from a helper function) inherits it.
+
+### Outside an invocation
+
+For startup logs, no user id is in scope, so the tag falls back to just the namespace:
+
+```text
+[startApp] ℹ Starting bot: my-bot
+```
+
+### Manually pushing context
+
+If you spin up your own async work and want it tagged:
+
+```ts
+import { runWithLogContext, useLogger } from "@discord-typed/kit"
+
+await runWithLogContext({ userId: "999" }, async () => {
+  useLogger("worker").info("processing")
+  // → [worker] [999] ℹ processing
+})
+```
+
+## configureLogger
+
+Called once by `startApp()` from the loaded config. Call again manually only when you need to retune at runtime:
+
+```ts
+import { configureLogger } from "@discord-typed/kit"
+
+configureLogger({
+  level: "debug",
+  redact: {
+    keys: ["customSecret"],
+    values: ["literal-string-to-scrub"],
+  },
+})
+```
+
+## Subpath import
+
+The logger is also exported from `discord-typed/logger` for tree-shaking in light deps:
+
+```ts
+import { useLogger } from "discord-typed/logger"
+```
+
+## Roadmap (Wave 18)
+
+- File reporter (rotating)
+- Discord webhook reporter (ops channel for ERROR+)
+- JSON output for production
+- Sentry / Datadog adapters via `@discord-typed/logger-<provider>` modules

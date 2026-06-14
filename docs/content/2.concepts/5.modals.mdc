@@ -1,0 +1,153 @@
+---
+title: Modals
+description: Popup forms with typed fields. Triggered from slash commands or component clicks.
+navigation:
+  icon: i-lucide-form-input
+---
+
+A modal is a Discord popup containing 1–5 text inputs. Pass `field.name` once, get a typed `context.fields` map back on submit.
+
+## Define
+
+```ts [src/modals/feedback.ts]
+import { defineModal } from "@discord-typed/kit"
+
+export default defineModal({
+  group: "feedback",
+  fields: [
+    {
+      name: "subject",
+      label: "Subject",
+      style: "short",
+      required: true,
+      maxLength: 80,
+    },
+    {
+      name: "body",
+      label: "Tell us more",
+      style: "paragraph",
+      required: true,
+      maxLength: 1000,
+    },
+  ] as const,
+  execute: async (context) => {
+    // context.fields.subject is string (required → never undefined)
+    // context.fields.body    is string
+    await context.reply({
+      content: `📮 Got it: "${context.fields.subject}"`,
+      ephemeral: true,
+    })
+  },
+})
+```
+
+## Show
+
+From any slash command or component click:
+
+```ts [src/commands/feedback.ts]
+import { defineCommand } from "@discord-typed/kit"
+import feedback from "../modals/feedback.ts"
+
+export default defineCommand({
+  type: "slash",
+  name: "feedback",
+  description: "Send us your thoughts.",
+  execute: async (context) => {
+    await context.showModal(feedback.build({ title: "Send feedback" }))
+  },
+})
+```
+
+Or after a button click:
+
+```ts
+// inside a defineComponent execute()
+await context.showModal(feedback.build({ title: "Confirm" }))
+```
+
+## Field options
+
+::field-group
+  ::field{name="name" type="string" required}
+  Stable identifier. Becomes the property name in `context.fields[name]`.
+  ::
+
+  ::field{name="label" type="string" required}
+  Visible label above the input.
+  ::
+
+  ::field{name="style" type='"short" | "paragraph"'}
+  `short` = single line, `paragraph` = multi-line textarea.
+  ::
+
+  ::field{name="required" type="boolean"}
+  When `true`, the framework's TS infers the field as `string` (never `undefined`).
+  ::
+
+  ::field{name="placeholder" type="string"}
+  Greyed-out hint inside the empty input.
+  ::
+
+  ::field{name="value" type="string"}
+  Pre-filled default. Useful for "edit" flows.
+  ::
+
+  ::field{name="minLength / maxLength" type="number"}
+  Validation enforced by Discord client-side.
+  ::
+::
+
+## Type inference
+
+The `as const` on `fields` enables this magic:
+
+```ts
+defineModal({
+  fields: [
+    { name: "subject", style: "short", required: true,  label: "..." },
+    { name: "body",    style: "paragraph", required: false, label: "..." },
+  ] as const,
+  execute: (context) => {
+    context.fields.subject  // string  — required
+    context.fields.body     // string | undefined
+    context.fields.foo      // ❌ TS error — not declared
+  },
+})
+```
+
+Forget `as const` and `context.fields` falls back to `Record<string, string | undefined>`.
+
+## Dynamic context per modal open
+
+You can chain a `type` and `suffix` on `build()` — these become part of `custom_id` and are extractable via `context.type` / `context.params` / `context.tail` (same as components):
+
+```ts
+await context.showModal(
+  feedback.build({
+    title: "Edit message",
+    type: "edit",                  // → "feedback:edit"
+    suffix: messageId,             // → "feedback:edit:<messageId>"
+  })
+)
+
+// modals/feedback.ts execute:
+//   context.type === "edit"
+//   context.params === ["edit", "<messageId>"]
+//   context.fields.subject is still typed correctly
+```
+
+## Discord limits
+
+| Limit | Value |
+| --- | --- |
+| Fields per modal | 5 (framework throws if you declare more) |
+| `subject` length cap | 4000 (paragraph) / 4000 (short) — Discord side |
+| Modal title length | 45 chars |
+| `custom_id` length | 100 chars |
+
+## Roadmap
+
+::callout{color="info"}
+Wave 6.5 adds `await context.awaitModal({ ... })` for one-shot inline modal flows that resolve to a promise — no static handler needed.
+::
