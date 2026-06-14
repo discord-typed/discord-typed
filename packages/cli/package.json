@@ -40,15 +40,15 @@
   "dependencies": {
     "@discord-typed/kit": "workspace:*",
     "@dotenvx/dotenvx": "^1.34.0",
-    "c12": "^2.0.1",
-    "citty": "^0.1.6",
+    "c12": "^3.3.4",
+    "citty": "^0.2.2",
     "consola": "^3.3.3",
     "discord-typed": "workspace:*",
-    "giget": "^1.2.5",
+    "giget": "^3.3.0",
     "jiti": "^2.4.2",
-    "nypm": "^0.4.1",
+    "nypm": "^0.6.7",
     "pathe": "^2.0.1",
-    "std-env": "^3.8.0",
+    "std-env": "^4.1.0",
     "tinyglobby": "^0.2.10"
   }
 }
