@@ -12,8 +12,7 @@
     "Anthropic, PBC (https://www.anthropic.com)"
   ],
   "workspaces": [
-    "packages/*",
-    "playground"
+    "packages/*"
   ],
   "scripts": {
     "build": "bun run --filter='./packages/*' build",
