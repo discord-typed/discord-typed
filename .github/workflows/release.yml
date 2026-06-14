@@ -46,7 +46,8 @@ jobs:
       # Node 22 LTS ships with npm 10.x; upgrade explicitly.
       - run: npm install -g npm@latest
 
-      - run: bun install --frozen-lockfile
+      - run: bun install
+      - run: bun run stub
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
