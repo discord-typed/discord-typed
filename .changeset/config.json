@@ -10,6 +10,6 @@
   "access": "public",
   "baseBranch": "develop",
   "updateInternalDependencies": "patch",
-  "ignore": ["playground"],
+  "ignore": [],
   "privatePackages": { "version": false, "tag": false }
 }
