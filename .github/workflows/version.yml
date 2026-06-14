@@ -31,7 +31,7 @@ jobs:
         with:
           bun-version: latest
 
-      - run: bun install --frozen-lockfile
+      - run: bun install
 
       - name: Create or update Version PR
         uses: changesets/action@v1
