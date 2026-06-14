@@ -24,7 +24,7 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest --passWithNoTests",
-    "prepare": "bun run stub; husky || true",
+    "prepare": "bun run stub && husky",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "changeset publish",
