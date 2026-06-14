@@ -1,6 +1,6 @@
 {
   "name": "@discord-typed/cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CLI for the discord-typed framework.",
   "license": "GPL-3.0-or-later",
   "author": "naruko_hstk",

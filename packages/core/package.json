@@ -1,6 +1,6 @@
 {
   "name": "discord-typed",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Modern, type-safe Discord framework built directly on the official Discord API.",
   "license": "GPL-3.0-or-later",
   "author": "naruko_hstk",
