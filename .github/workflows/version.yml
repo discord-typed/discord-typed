@@ -40,6 +40,6 @@ jobs:
           # No `publish:` here — publishing is a separate workflow on master.
           title: "chore(release): version packages"
           commit: "chore(release): version packages"
-          branch: changeset-release/develop
+          branch: develop
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
