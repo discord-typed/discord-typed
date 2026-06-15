@@ -1,6 +1,6 @@
 {
   "name": "@discord-typed/kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Toolkit for authoring discord-typed configs, modules, and plugins.",
   "license": "GPL-3.0-or-later",
   "author": "naruko_hstk",
