@@ -27,7 +27,7 @@ jobs:
       contents: write # for GitHub Release + tag push
       id-token: write # for OIDC token exchange (Trusted Publisher + provenance)
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
