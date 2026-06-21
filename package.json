@@ -35,7 +35,7 @@
     "@anthropic-ai/sdk": "^0.102.0",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.31.0",
-    "@commitlint/cli": "^19.6.1",
+    "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^19.6.0",
     "@commitlint/types": "^19.5.0",
     "@dotenvx/dotenvx": "^1.71.2",
