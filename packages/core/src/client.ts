@@ -100,16 +100,16 @@ export class Client {
    * @param selfMute       Mute the bot's own microphone. Default: false.
    * @param selfDeaf       Deafen the bot (no incoming audio). Default: true.
    * @param idleTimeoutMs  Milliseconds of silence before auto-disconnect.
-   *                         undefined (default) — never auto-disconnect
-   *                         0                   — disconnect when audio stops
-   *                         N > 0               — wait N ms, then disconnect
+   *                         0 / undefined (default) — disconnect when audio stops
+   *                         N > 0                   — wait N ms, then disconnect
+   *                         Infinity                — never auto-disconnect
    *
    * @example
-   *   // Voice channel, 5-minute idle timeout
+   *   // Disconnect 5 min after audio ends
    *   const conn = await client.joinVoice(guildId, channelId, { idleTimeoutMs: 5 * 60_000 })
    *
-   *   // Stage channel (auto-detected), immediate disconnect when done
-   *   const conn = await client.joinVoice(guildId, stageId, { idleTimeoutMs: 0 })
+   *   // Never auto-disconnect
+   *   const conn = await client.joinVoice(guildId, channelId, { idleTimeoutMs: Infinity })
    */
   async joinVoice(
     guildId: string,

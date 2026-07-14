@@ -32,9 +32,9 @@ export interface VoiceConnectionOptions {
   /**
    * How long (ms) of silence before auto-disconnect.
    *
-   *   undefined (default) — never auto-disconnect
-   *   0                   — disconnect the moment audio stops (no grace period)
-   *   N > 0               — wait N ms after audio stops, then disconnect
+   *   0 / undefined (default) — disconnect the moment audio stops
+   *   N > 0                   — wait N ms after audio stops, then disconnect
+   *   Infinity                — never auto-disconnect
    */
   idleTimeoutMs?: number
 }
@@ -72,8 +72,8 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   constructor(gateway: VoiceGateway, options: VoiceConnectionOptions = {}) {
     super()
     this.#gateway = gateway
-    // undefined = disabled; 0 = immediate; N = grace period
-    this.#idleTimeoutMs = options.idleTimeoutMs ?? -1
+    // undefined / 0 = immediate; N > 0 = grace period; Infinity = never
+    this.#idleTimeoutMs = options.idleTimeoutMs ?? 0
   }
 
   /**
@@ -149,11 +149,11 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   }
 
   /**
-   * The configured idle timeout in ms, or undefined if auto-disconnect is off.
-   * 0 means disconnect immediately when audio stops.
+   * The configured idle timeout in ms.
+   * 0 = immediate, Infinity = never, N = grace period in ms.
    */
-  get idleTimeoutMs(): number | undefined {
-    return this.#idleTimeoutMs < 0 ? undefined : this.#idleTimeoutMs
+  get idleTimeoutMs(): number {
+    return this.#idleTimeoutMs
   }
 
   disconnect(): void {
@@ -173,29 +173,20 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   }
 
   #startIdleTimer(): void {
-    // -1 means disabled (idleTimeoutMs was not provided)
-    if (this.#idleTimeoutMs < 0) return
+    if (this.#idleTimeoutMs === Infinity) return
     this.#cancelIdleTimer()
-
-    if (this.#idleTimeoutMs === 0) {
-      // Immediate — disconnect synchronously in the next microtask so event
-      // listeners on the current "idle" event have a chance to run first.
-      this.#idleTimer = setTimeout(() => {
-        this.#idleTimer = null
-        this.#logger.info("Voice idle — auto-disconnecting immediately")
-        this.emit("idleDisconnect")
-        this.disconnect()
-      }, 0)
-    } else {
-      this.#idleTimer = setTimeout(() => {
-        this.#idleTimer = null
-        this.#logger.info(
-          `Voice idle for ${this.#idleTimeoutMs}ms — auto-disconnecting`,
-        )
-        this.emit("idleDisconnect")
-        this.disconnect()
-      }, this.#idleTimeoutMs)
-    }
+    // setTimeout clamps Infinity to 0 anyway, so we handle 0 and N the same way.
+    // Using setTimeout(fn, 0) defers by one tick so "idle" listeners run first.
+    this.#idleTimer = setTimeout(() => {
+      this.#idleTimer = null
+      this.#logger.info(
+        this.#idleTimeoutMs === 0
+          ? "Voice idle — auto-disconnecting immediately"
+          : `Voice idle for ${this.#idleTimeoutMs}ms — auto-disconnecting`,
+      )
+      this.emit("idleDisconnect")
+      this.disconnect()
+    }, this.#idleTimeoutMs)
   }
 
   #cancelIdleTimer(): void {
