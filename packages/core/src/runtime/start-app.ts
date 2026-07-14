@@ -43,6 +43,9 @@ import { createCronScheduler, type CronScheduler } from "./cron-scheduler.ts"
 import { attachDispatcher } from "./dispatcher.ts"
 import { buildHelpCommand } from "./builtin-commands.ts"
 import { syncSlashCommands } from "./slash-sync.ts"
+import { logStartupInfo } from "./startup-info.ts"
+import { setGlobalStorage, createStorage } from "../storage.ts"
+import { loadModules } from "./load-modules.ts"
 
 interface MinimalConfig {
   srcDir?: string
@@ -53,6 +56,21 @@ interface MinimalConfig {
     level?: LoggerLevelName
     redact?: RedactConfig
   }
+  storage?: {
+    /**
+     * unstorage driver name. Defaults to "memory".
+     * Supported built-ins: "memory" | "fs" | "redis" | "cloudflare-kv-binding"
+     * Pass a custom driver via `storageDriver` in `startApp` options.
+     */
+    driver?: string
+    /** Driver-specific options (base path for "fs", url for "redis", etc.). */
+    options?: Record<string, unknown>
+  }
+  /** Modules / plugins — string entries are resolved via dynamic import. */
+  modules?: (
+    | string
+    | { name: string; setup: (context: unknown) => void | Promise<void> }
+  )[]
   api?: { enabled?: boolean }
   web?: { enabled?: boolean }
 }
@@ -119,6 +137,11 @@ export async function startApp(
   const config = defu(loaded, CONFIG_DEFAULTS)
   const srcDir = config.srcDir ?? "src"
 
+  // ── 0a. Storage — initialise global singleton ────────────────────
+  // Default: in-memory. Config can specify "fs", "redis", etc.
+  // A custom driver passed via startApp options takes highest precedence.
+  setGlobalStorage(createStorage())
+
   // ── 0. Logger — configure before anything else logs ──────────────
   // Env override: LOG_LEVEL takes precedence over config.log.level.
   const envLevel = process.env.LOG_LEVEL
@@ -160,7 +183,18 @@ export async function startApp(
   })
 
   await bot.setup?.({ client, config })
-  client.hooks.hook("client:ready", () => bot.ready?.({ client, config }))
+  client.hooks.hook("client:ready", async () => {
+    await logStartupInfo(client.rest)
+    await bot.ready?.({ client, config })
+  })
+
+  // ── 1b. Modules — run before file-based loaders so modules can ──────
+  // register commands/events that participate in the same dispatcher.
+  const moduleRegistrations = await loadModules(
+    config.modules ?? [],
+    client,
+    config,
+  )
 
   // ── 2. Load commands + components + modals + events ──────────────
   const commands = await loadCommands(rootDir, srcDir)
@@ -169,6 +203,37 @@ export async function startApp(
   const middlewares = await loadMiddlewares(rootDir, srcDir)
   const crons = await loadCrons(rootDir, srcDir)
   const events = await loadEvents(rootDir, srcDir)
+
+  // ── 2b. Merge module registrations ───────────────────────────────
+  for (const definition of moduleRegistrations.commands) {
+    const resolved = { definition }
+    if (definition.type === "slash" || definition.type === "both") {
+      commands.slash.set(definition.name, resolved)
+    }
+    if (definition.type === "message" || definition.type === "both") {
+      const keys = [
+        definition.name,
+        ...((definition as { aliases?: string[] }).aliases ?? []),
+      ]
+      for (const key of keys) commands.message.set(key, resolved)
+    }
+    commands.all.push(resolved)
+  }
+
+  for (const definition of moduleRegistrations.events) {
+    const list = events.handlers.get(definition.event) ?? []
+    list.push(definition)
+    events.handlers.set(definition.event, list)
+    events.total++
+  }
+
+  for (const definition of moduleRegistrations.middlewares) {
+    middlewares.all.push(definition)
+  }
+
+  for (const definition of moduleRegistrations.crons) {
+    crons.all.push(definition)
+  }
 
   // Inject built-in /help unless disabled or user provides their own.
   if (
