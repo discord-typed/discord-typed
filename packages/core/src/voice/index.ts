@@ -21,6 +21,7 @@ export {
   VoiceConnection,
   type VoiceConnectionStatus,
   type VoiceConnectionEvents,
+  type VoiceConnectionOptions,
 } from "./voice-connection.ts"
 export {
   AudioPlayer,

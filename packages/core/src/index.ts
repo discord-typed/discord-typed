@@ -129,6 +129,7 @@ export {
   PCM_BYTES_PER_FRAME,
   type VoiceConnectionStatus,
   type VoiceConnectionEvents,
+  type VoiceConnectionOptions,
   type AudioPlayerStatus,
   type AudioPlayerEvents,
   type AudioResourceOptions,

@@ -86,25 +86,38 @@ export class Client {
   }
 
   /**
-   * Join a voice channel and return a ready VoiceConnection.
+   * Join a voice or stage channel and return a ready VoiceConnection.
    *
    * Sends OP4 to the main gateway, awaits VOICE_STATE_UPDATE + VOICE_SERVER_UPDATE,
    * opens the voice WebSocket, performs UDP IP discovery, and completes the
    * SelectProtocol → SessionDescription handshake before resolving.
    *
-   * @param guildId   The guild that owns the channel.
-   * @param channelId The voice channel to join (null = leave current channel).
-   * @param selfMute  Mute the bot's own microphone. Default: false.
-   * @param selfDeaf  Deafen the bot (no incoming audio). Default: true.
+   * @param guildId        The guild that owns the channel.
+   * @param channelId      The voice/stage channel to join.
+   * @param selfMute       Mute the bot's own microphone. Default: false.
+   * @param selfDeaf       Deafen the bot (no incoming audio). Default: true.
+   * @param stage          Set to true for stage channels — bot will request
+   *                       to become a speaker (suppress: false) after joining.
+   * @param idleTimeoutMs  Milliseconds of silence before auto-disconnect.
+   *                       Default: 300 000 (5 min). Set 0 to disable.
    *
    * @example
-   *   const connection = await client.joinVoice(guildId, channelId)
-   *   connection.play(createAudioResource(ffmpegStream))
+   *   // Regular voice channel, 3-minute idle timeout
+   *   const conn = await client.joinVoice(guildId, channelId, { idleTimeoutMs: 3 * 60_000 })
+   *   conn.play(createAudioResource(ffmpegStream))
+   *
+   *   // Stage channel
+   *   const conn = await client.joinVoice(guildId, stageChannelId, { stage: true })
    */
   async joinVoice(
     guildId: string,
     channelId: string,
-    { selfMute = false, selfDeaf = true } = {},
+    {
+      selfMute = false,
+      selfDeaf = true,
+      stage = false,
+      idleTimeoutMs = 5 * 60_000,
+    } = {},
   ): Promise<VoiceConnection> {
     const HANDSHAKE_TIMEOUT_MS = 10_000
 
@@ -165,8 +178,24 @@ export class Client {
       endpoint,
     })
 
-    const connection = new VoiceConnection(voiceGateway)
+    const connection = new VoiceConnection(voiceGateway, { idleTimeoutMs })
     await connection._handshake()
+
+    // Stage channels require the bot to explicitly become a speaker.
+    // We try regardless of channel type — it's a no-op on regular voice.
+    if (stage) {
+      try {
+        await this.rest.patch(`/guilds/${guildId}/voice-states/@me`, {
+          channel_id: channelId,
+          suppress: false,
+        })
+      } catch {
+        this.logger.warn(
+          "joinVoice: could not set stage speaker — bot may need MUTE_MEMBERS permission",
+        )
+      }
+    }
+
     return connection
   }
 

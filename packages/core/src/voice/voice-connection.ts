@@ -28,45 +28,54 @@ const VOICE_READY_TIMEOUT_MS = 15_000
 
 export type VoiceConnectionStatus = "connecting" | "ready" | "disconnected"
 
+export interface VoiceConnectionOptions {
+  /**
+   * How many milliseconds of silence (no audio playing) before the bot
+   * automatically disconnects from the voice channel.
+   *
+   * Defaults to 5 minutes.  Set to 0 to disable auto-disconnect.
+   */
+  idleTimeoutMs?: number
+}
+
 export interface VoiceConnectionEvents {
   ready: []
+  /** Fired when the idle timeout expires and the bot auto-disconnects. */
+  idleDisconnect: []
   disconnect: []
   error: [error: Error]
 }
 
 /**
- * Represents a live voice channel connection.
+ * Represents a live voice (or stage) channel connection.
  *
- * Returned by `client.joinVoice()` after the full handshake completes:
- *   Main WS → OP4 → VOICE_STATE_UPDATE + VOICE_SERVER_UPDATE
- *   → Voice WS → Identify → Ready → UDP IP Discovery → SelectProtocol
- *   → SessionDescription → ready to play
+ * Returned by `client.joinVoice()` after the full handshake completes.
  *
  * Usage:
  *   const connection = await client.joinVoice(guildId, channelId)
  *   const resource   = createAudioResource(ffmpegSpawn.stdout)
  *   connection.play(resource)
- *   connection.player.once("idle", () => connection.disconnect())
+ *   // bot auto-disconnects after idleTimeoutMs of silence (default 5 min)
  */
 export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   readonly #logger = useLogger("voice:connection")
   readonly #gateway: VoiceGateway
+  readonly #idleTimeoutMs: number
+
   #udp: VoiceUDP | null = null
   #player: AudioPlayer | null = null
   #status: VoiceConnectionStatus = "connecting"
   #ssrc = 0
+  #idleTimer: ReturnType<typeof setTimeout> | null = null
 
-  constructor(gateway: VoiceGateway) {
+  constructor(gateway: VoiceGateway, options: VoiceConnectionOptions = {}) {
     super()
     this.#gateway = gateway
+    this.#idleTimeoutMs = options.idleTimeoutMs ?? 5 * 60 * 1000
   }
 
   /**
    * @internal — called by Client.joinVoice() immediately after construction.
-   *
-   * Opens the voice WebSocket, performs the Identify → Ready exchange,
-   * runs UDP IP Discovery, sends SelectProtocol, and awaits SessionDescription
-   * before resolving.  Throws if any step times out or errors.
    */
   async _handshake(): Promise<void> {
     await this.#gateway.connect()
@@ -98,6 +107,7 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
 
         this.#player = new AudioPlayer()
         this.#player._attachUDP(this.#udp!)
+        this.#player.on("idle", () => this.#onPlayerIdle())
 
         this.#status = "ready"
         this.#logger.success("Voice connection ready")
@@ -105,24 +115,23 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
       }
     })
 
+    // Start the idle countdown immediately — no audio has played yet.
+    this.#startIdleTimer()
     this.emit("ready")
   }
 
   /**
    * Start playing an AudioResource.
-   * Automatically sets Speaking=true before the first frame
-   * and Speaking=false when the player goes idle.
+   * Cancels any pending idle timer, sets Speaking=true, restarts the timer
+   * when the player goes idle.
    */
   play(resource: AudioResource): void {
     if (this.#status !== "ready" || !this.#player) {
       throw new Error("VoiceConnection is not ready")
     }
 
+    this.#cancelIdleTimer()
     this.#gateway.setSpeaking(this.#ssrc, true)
-
-    this.#player.once("idle", () => {
-      this.#gateway.setSpeaking(this.#ssrc, false)
-    })
 
     this.#player.play(resource)
   }
@@ -137,7 +146,13 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
     return this.#status
   }
 
+  /** How many ms of silence remain before auto-disconnect (0 = timer inactive). */
+  get idleTimeoutMs(): number {
+    return this.#idleTimeoutMs
+  }
+
   disconnect(): void {
+    this.#cancelIdleTimer()
     this.#player?.stop()
     this.#gateway.disconnect()
     this.#udp?.destroy()
@@ -145,5 +160,30 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
     this.#udp = null
     this.#status = "disconnected"
     this.emit("disconnect")
+  }
+
+  #onPlayerIdle(): void {
+    this.#gateway.setSpeaking(this.#ssrc, false)
+    this.#startIdleTimer()
+  }
+
+  #startIdleTimer(): void {
+    if (this.#idleTimeoutMs <= 0) return
+    this.#cancelIdleTimer()
+    this.#idleTimer = setTimeout(() => {
+      this.#idleTimer = null
+      this.#logger.info(
+        `Voice idle for ${this.#idleTimeoutMs}ms — auto-disconnecting`,
+      )
+      this.emit("idleDisconnect")
+      this.disconnect()
+    }, this.#idleTimeoutMs)
+  }
+
+  #cancelIdleTimer(): void {
+    if (this.#idleTimer) {
+      clearTimeout(this.#idleTimer)
+      this.#idleTimer = null
+    }
   }
 }
