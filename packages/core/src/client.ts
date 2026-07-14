@@ -30,6 +30,8 @@ import {
 } from "./presence.ts"
 import { ChannelsApi, MessagesApi } from "./messages.ts"
 import { ThreadsApi } from "./threads.ts"
+import { VoiceGateway } from "./voice/voice-gateway.ts"
+import { VoiceConnection } from "./voice/voice-connection.ts"
 import type { ClientHooks, ClientOptions } from "./types.ts"
 
 const DEFAULTS = {
@@ -81,6 +83,91 @@ export class Client {
   destroy(): void {
     this.gateway.disconnect()
     this.logger.info("Client destroyed")
+  }
+
+  /**
+   * Join a voice channel and return a ready VoiceConnection.
+   *
+   * Sends OP4 to the main gateway, awaits VOICE_STATE_UPDATE + VOICE_SERVER_UPDATE,
+   * opens the voice WebSocket, performs UDP IP discovery, and completes the
+   * SelectProtocol → SessionDescription handshake before resolving.
+   *
+   * @param guildId   The guild that owns the channel.
+   * @param channelId The voice channel to join (null = leave current channel).
+   * @param selfMute  Mute the bot's own microphone. Default: false.
+   * @param selfDeaf  Deafen the bot (no incoming audio). Default: true.
+   *
+   * @example
+   *   const connection = await client.joinVoice(guildId, channelId)
+   *   connection.play(createAudioResource(ffmpegStream))
+   */
+  async joinVoice(
+    guildId: string,
+    channelId: string,
+    { selfMute = false, selfDeaf = true } = {},
+  ): Promise<VoiceConnection> {
+    const HANDSHAKE_TIMEOUT_MS = 10_000
+
+    const { sessionId, token, endpoint } = await new Promise<{
+      sessionId: string
+      token: string
+      endpoint: string
+    }>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.gateway.cancelVoiceEvents(guildId)
+        reject(new Error("joinVoice: timed out waiting for voice events"))
+      }, HANDSHAKE_TIMEOUT_MS)
+
+      let capturedSessionId: string | null = null
+      let capturedToken: string | null = null
+      let capturedEndpoint: string | null = null
+
+      const tryResolve = (): void => {
+        if (capturedSessionId && capturedToken && capturedEndpoint) {
+          clearTimeout(timeout)
+          resolve({
+            sessionId: capturedSessionId,
+            token: capturedToken,
+            endpoint: capturedEndpoint,
+          })
+        }
+      }
+
+      this.gateway.awaitVoiceEvents(
+        guildId,
+        (voiceSessionId) => {
+          capturedSessionId = voiceSessionId
+          tryResolve()
+        },
+        (voiceToken, voiceEndpoint) => {
+          capturedToken = voiceToken
+          capturedEndpoint = voiceEndpoint
+          tryResolve()
+        },
+      )
+
+      this.gateway.send(GATEWAY_OPCODES.VoiceStateUpdate, {
+        guild_id: guildId,
+        channel_id: channelId,
+        self_mute: selfMute,
+        self_deaf: selfDeaf,
+      })
+    })
+
+    const userId = this.gateway.userId
+    if (!userId) throw new Error("joinVoice: bot userId not yet available")
+
+    const voiceGateway = new VoiceGateway({
+      guildId,
+      userId,
+      sessionId,
+      token,
+      endpoint,
+    })
+
+    const connection = new VoiceConnection(voiceGateway)
+    await connection._handshake()
+    return connection
   }
 
   /**

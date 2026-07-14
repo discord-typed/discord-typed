@@ -56,6 +56,18 @@ export class GatewayClient {
   #sessionId: string | null = null
   #resumeUrl: string | null = null
   #lastHeartbeatAck = true
+  #userId: string | null = null
+
+  /**
+   * Callbacks registered by Client.joinVoice() to capture the two gateway
+   * events required to establish a voice connection.  Keyed by guildId so
+   * concurrent joinVoice() calls for different guilds don't interfere.
+   */
+  readonly #voiceStateCallbacks = new Map<string, (sessionId: string) => void>()
+  readonly #voiceServerCallbacks = new Map<
+    string,
+    (token: string, endpoint: string) => void
+  >()
 
   constructor(options: GatewayClientOptions) {
     this.#options = {
@@ -147,10 +159,33 @@ export class GatewayClient {
           const data = payload.d as {
             session_id: string
             resume_gateway_url: string
+            user: { id: string }
           }
           this.#sessionId = data.session_id
           this.#resumeUrl = data.resume_gateway_url
+          this.#userId = data.user.id
           void this.#hooks.callHook("client:ready")
+        } else if (payload.t === "VOICE_STATE_UPDATE") {
+          const data = payload.d as {
+            guild_id: string
+            user_id: string
+            session_id: string
+          }
+          if (data.user_id === this.#userId && data.guild_id) {
+            this.#voiceStateCallbacks.get(data.guild_id)?.(data.session_id)
+            this.#voiceStateCallbacks.delete(data.guild_id)
+          }
+        } else if (payload.t === "VOICE_SERVER_UPDATE") {
+          const data = payload.d as {
+            guild_id: string
+            token: string
+            endpoint: string
+          }
+          this.#voiceServerCallbacks.get(data.guild_id)?.(
+            data.token,
+            data.endpoint,
+          )
+          this.#voiceServerCallbacks.delete(data.guild_id)
         }
         break
       }
@@ -211,6 +246,29 @@ export class GatewayClient {
 
   get resumeUrl(): string | null {
     return this.#resumeUrl
+  }
+
+  get userId(): string | null {
+    return this.#userId
+  }
+
+  /**
+   * Register one-shot callbacks for the voice state + server events Discord
+   * sends after an OP4 Voice State Update.  Both callbacks fire at most once
+   * per guildId and are removed immediately after firing.
+   */
+  awaitVoiceEvents(
+    guildId: string,
+    onState: (sessionId: string) => void,
+    onServer: (token: string, endpoint: string) => void,
+  ): void {
+    this.#voiceStateCallbacks.set(guildId, onState)
+    this.#voiceServerCallbacks.set(guildId, onServer)
+  }
+
+  cancelVoiceEvents(guildId: string): void {
+    this.#voiceStateCallbacks.delete(guildId)
+    this.#voiceServerCallbacks.delete(guildId)
   }
 }
 

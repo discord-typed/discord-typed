@@ -115,6 +115,25 @@ export {
   type StartedApp,
 } from "./runtime/index.ts"
 
+// Voice (Wave 19)
+export {
+  VoiceConnection,
+  AudioPlayer,
+  AudioResource,
+  createAudioResource,
+  VOICE_OPCODES,
+  VOICE_SPEAKING_FLAGS,
+  OPUS_SAMPLE_RATE,
+  OPUS_CHANNELS,
+  OPUS_FRAME_SIZE,
+  PCM_BYTES_PER_FRAME,
+  type VoiceConnectionStatus,
+  type VoiceConnectionEvents,
+  type AudioPlayerStatus,
+  type AudioPlayerEvents,
+  type AudioResourceOptions,
+} from "./voice/index.ts"
+
 // Storage (Wave 11)
 export {
   createStorage,
