@@ -30,10 +30,11 @@ export type VoiceConnectionStatus = "connecting" | "ready" | "disconnected"
 
 export interface VoiceConnectionOptions {
   /**
-   * How many milliseconds of silence (no audio playing) before the bot
-   * automatically disconnects from the voice channel.
+   * How long (ms) of silence before auto-disconnect.
    *
-   * Defaults to 5 minutes.  Set to 0 to disable auto-disconnect.
+   *   undefined (default) — never auto-disconnect
+   *   0                   — disconnect the moment audio stops (no grace period)
+   *   N > 0               — wait N ms after audio stops, then disconnect
    */
   idleTimeoutMs?: number
 }
@@ -71,7 +72,8 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   constructor(gateway: VoiceGateway, options: VoiceConnectionOptions = {}) {
     super()
     this.#gateway = gateway
-    this.#idleTimeoutMs = options.idleTimeoutMs ?? 5 * 60 * 1000
+    // undefined = disabled; 0 = immediate; N = grace period
+    this.#idleTimeoutMs = options.idleTimeoutMs ?? -1
   }
 
   /**
@@ -146,9 +148,12 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
     return this.#status
   }
 
-  /** How many ms of silence remain before auto-disconnect (0 = timer inactive). */
-  get idleTimeoutMs(): number {
-    return this.#idleTimeoutMs
+  /**
+   * The configured idle timeout in ms, or undefined if auto-disconnect is off.
+   * 0 means disconnect immediately when audio stops.
+   */
+  get idleTimeoutMs(): number | undefined {
+    return this.#idleTimeoutMs < 0 ? undefined : this.#idleTimeoutMs
   }
 
   disconnect(): void {
@@ -168,16 +173,29 @@ export class VoiceConnection extends EventEmitter<VoiceConnectionEvents> {
   }
 
   #startIdleTimer(): void {
-    if (this.#idleTimeoutMs <= 0) return
+    // -1 means disabled (idleTimeoutMs was not provided)
+    if (this.#idleTimeoutMs < 0) return
     this.#cancelIdleTimer()
-    this.#idleTimer = setTimeout(() => {
-      this.#idleTimer = null
-      this.#logger.info(
-        `Voice idle for ${this.#idleTimeoutMs}ms — auto-disconnecting`,
-      )
-      this.emit("idleDisconnect")
-      this.disconnect()
-    }, this.#idleTimeoutMs)
+
+    if (this.#idleTimeoutMs === 0) {
+      // Immediate — disconnect synchronously in the next microtask so event
+      // listeners on the current "idle" event have a chance to run first.
+      this.#idleTimer = setTimeout(() => {
+        this.#idleTimer = null
+        this.#logger.info("Voice idle — auto-disconnecting immediately")
+        this.emit("idleDisconnect")
+        this.disconnect()
+      }, 0)
+    } else {
+      this.#idleTimer = setTimeout(() => {
+        this.#idleTimer = null
+        this.#logger.info(
+          `Voice idle for ${this.#idleTimeoutMs}ms — auto-disconnecting`,
+        )
+        this.emit("idleDisconnect")
+        this.disconnect()
+      }, this.#idleTimeoutMs)
+    }
   }
 
   #cancelIdleTimer(): void {

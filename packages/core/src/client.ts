@@ -22,7 +22,7 @@ import { defu } from "defu"
 import { useLogger } from "./logger/index.ts"
 import { RestClient } from "./rest.ts"
 import { GatewayClient } from "./gateway.ts"
-import { GATEWAY_OPCODES } from "./constants.ts"
+import { GATEWAY_OPCODES, CHANNEL_TYPE } from "./constants.ts"
 import {
   definePresence,
   PresenceThrottle,
@@ -92,22 +92,24 @@ export class Client {
    * opens the voice WebSocket, performs UDP IP discovery, and completes the
    * SelectProtocol → SessionDescription handshake before resolving.
    *
+   * Stage channels are detected automatically via a channel fetch — the bot
+   * will request to become a speaker (suppress: false) when needed.
+   *
    * @param guildId        The guild that owns the channel.
    * @param channelId      The voice/stage channel to join.
    * @param selfMute       Mute the bot's own microphone. Default: false.
    * @param selfDeaf       Deafen the bot (no incoming audio). Default: true.
-   * @param stage          Set to true for stage channels — bot will request
-   *                       to become a speaker (suppress: false) after joining.
    * @param idleTimeoutMs  Milliseconds of silence before auto-disconnect.
-   *                       Default: 300 000 (5 min). Set 0 to disable.
+   *                         undefined (default) — never auto-disconnect
+   *                         0                   — disconnect when audio stops
+   *                         N > 0               — wait N ms, then disconnect
    *
    * @example
-   *   // Regular voice channel, 3-minute idle timeout
-   *   const conn = await client.joinVoice(guildId, channelId, { idleTimeoutMs: 3 * 60_000 })
-   *   conn.play(createAudioResource(ffmpegStream))
+   *   // Voice channel, 5-minute idle timeout
+   *   const conn = await client.joinVoice(guildId, channelId, { idleTimeoutMs: 5 * 60_000 })
    *
-   *   // Stage channel
-   *   const conn = await client.joinVoice(guildId, stageChannelId, { stage: true })
+   *   // Stage channel (auto-detected), immediate disconnect when done
+   *   const conn = await client.joinVoice(guildId, stageId, { idleTimeoutMs: 0 })
    */
   async joinVoice(
     guildId: string,
@@ -115,9 +117,8 @@ export class Client {
     {
       selfMute = false,
       selfDeaf = true,
-      stage = false,
-      idleTimeoutMs = 5 * 60_000,
-    } = {},
+      idleTimeoutMs,
+    }: { selfMute?: boolean; selfDeaf?: boolean; idleTimeoutMs?: number } = {},
   ): Promise<VoiceConnection> {
     const HANDSHAKE_TIMEOUT_MS = 10_000
 
@@ -181,19 +182,22 @@ export class Client {
     const connection = new VoiceConnection(voiceGateway, { idleTimeoutMs })
     await connection._handshake()
 
-    // Stage channels require the bot to explicitly become a speaker.
-    // We try regardless of channel type — it's a no-op on regular voice.
-    if (stage) {
-      try {
+    // Auto-detect stage channel and become a speaker if needed.
+    try {
+      const channel = await this.rest.get<{ type: number }>(
+        `/channels/${channelId}`,
+      )
+      if (channel.type === CHANNEL_TYPE.GUILD_STAGE_VOICE) {
         await this.rest.patch(`/guilds/${guildId}/voice-states/@me`, {
           channel_id: channelId,
           suppress: false,
         })
-      } catch {
-        this.logger.warn(
-          "joinVoice: could not set stage speaker — bot may need MUTE_MEMBERS permission",
-        )
+        this.logger.info("joinVoice: stage channel detected — became speaker")
       }
+    } catch {
+      this.logger.warn(
+        "joinVoice: could not fetch channel or set stage speaker — bot may need MUTE_MEMBERS permission",
+      )
     }
 
     return connection
