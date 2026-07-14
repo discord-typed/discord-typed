@@ -500,6 +500,28 @@ export interface MiddlewareDefinition {
   execute: (context: MiddlewareContext) => Awaitable<boolean | void>
 }
 
+// ──────────────────────────── Module ────────────────────────────
+
+/**
+ * Context passed to every module's `setup()` function.
+ * Modules use these methods to register commands, events, middleware,
+ * and cron jobs alongside the file-based convention.
+ */
+export interface ModuleContext {
+  /** Resolved project config (modules may read it but should not mutate). */
+  readonly config: unknown
+  /** Live client instance — not yet connected when setup() runs. */
+  readonly client: unknown
+  /** Register a command from within a module. */
+  addCommand: (definition: CommandDefinition) => void
+  /** Register a gateway event handler from within a module. */
+  addEvent: <T = unknown>(definition: EventDefinition<T>) => void
+  /** Register a middleware from within a module. */
+  addMiddleware: (definition: MiddlewareDefinition) => void
+  /** Register a cron job from within a module. */
+  addCron: (definition: CronDefinition) => void
+}
+
 // ──────────────────────────── Cron ────────────────────────────
 
 export interface CronDefinition {

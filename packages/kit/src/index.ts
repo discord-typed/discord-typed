@@ -97,6 +97,14 @@ export {
   type PresenceStatus,
 } from "discord-typed"
 
+// Storage (Wave 11)
+export {
+  createStorage,
+  useStorage,
+  type Storage,
+  type StorageValue,
+} from "discord-typed"
+
 // Re-export logger primitives for ergonomic single-import usage in user code.
 export {
   configureLogger,

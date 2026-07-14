@@ -104,6 +104,7 @@ export {
   type TextInputStyle,
   type TextInputStyleKind,
 } from "./constants.ts"
+export type { ModuleContext } from "./types.ts"
 export type * from "./types.ts"
 export { GatewayIntentBits } from "discord-api-types/v10"
 
@@ -113,6 +114,14 @@ export {
   type StartAppOptions,
   type StartedApp,
 } from "./runtime/index.ts"
+
+// Storage (Wave 11)
+export {
+  createStorage,
+  useStorage,
+  type Storage,
+  type StorageValue,
+} from "./storage.ts"
 
 // Logger re-export (also available via `discord-typed/logger`).
 export {

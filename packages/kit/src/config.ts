@@ -19,7 +19,7 @@
 
 import { loadConfig, type LoadConfigOptions } from "c12"
 import { defu } from "defu"
-import type { ClientOptions } from "discord-typed"
+import type { ClientOptions, ModuleContext } from "discord-typed"
 
 export interface DiscordTypedConfig extends Partial<ClientOptions> {
   /** Source root. Default: "src". Set to "." to use root-level main.ts/bot.ts. */
@@ -98,7 +98,16 @@ export interface DiscordTypedConfig extends Partial<ClientOptions> {
 
 export interface DiscordTypedModule {
   name: string
-  setup: (resolved: ResolvedConfig) => void | Promise<void>
+  /**
+   * Called during `startApp()` after the Client is created but before
+   * commands/events are loaded from disk. Use the context to register
+   * commands, events, middleware, and cron jobs programmatically.
+   */
+  setup: (context: ModuleContext) => void | Promise<void>
+  /**
+   * Config defaults this module provides. Merged into the resolved config
+   * with lower precedence than the user's `discord.config.ts`.
+   */
   defaults?: Partial<DiscordTypedConfig>
 }
 

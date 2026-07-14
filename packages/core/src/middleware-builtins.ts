@@ -18,6 +18,7 @@
  */
 
 import type { MiddlewareDefinition } from "./types.ts"
+import { useStorage } from "./storage.ts"
 
 /**
  * Common cooldown scopes — keyed off invocation context.
@@ -42,13 +43,13 @@ export interface CooldownOptions {
 }
 
 /**
- * In-memory cooldown middleware. Storage is process-local — fine for single
- * instance; swap to unstorage when Wave 11 ships for cross-shard persistence.
+ * Cooldown middleware backed by the global unstorage instance.
+ * Works across shards when a shared driver (redis, etc.) is configured.
  */
 export function defineCooldown(options: CooldownOptions): MiddlewareDefinition {
   const windowMs = options.seconds * 1000
   const scope: CooldownScope = options.scope ?? "user"
-  const tracker = new Map<string, number>()
+  const storage = useStorage("cooldown")
 
   return {
     name: options.name ?? `cooldown(${options.seconds}s,${scope})`,
@@ -59,7 +60,7 @@ export function defineCooldown(options: CooldownOptions): MiddlewareDefinition {
       if (!key) return // missing required field → don't enforce
 
       const now = Date.now()
-      const expires = tracker.get(key)
+      const expires = await storage.getItem<number>(key)
       if (expires && expires > now) {
         const remaining = Math.ceil((expires - now) / 1000)
         const message =
@@ -72,7 +73,7 @@ export function defineCooldown(options: CooldownOptions): MiddlewareDefinition {
         }
         return false
       }
-      tracker.set(key, now + windowMs)
+      await storage.setItem(key, now + windowMs)
       return true
     },
   }
