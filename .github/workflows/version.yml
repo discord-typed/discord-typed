@@ -34,7 +34,7 @@ jobs:
       - run: bun install
 
       - name: Create or update Version PR
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
           version: bun run version-packages
           # No `publish:` here — publishing is a separate workflow on master.

@@ -54,7 +54,7 @@ jobs:
 
       - name: Publish via changesets
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
           publish: bun run release
           createGithubReleases: true
